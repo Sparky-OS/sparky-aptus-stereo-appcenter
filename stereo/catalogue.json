@@ -77,6 +77,15 @@
     "package": "f3d"
   },
   {
+    "id": "stereo-werkkzeug",
+    "name": "Stereo Werkkzeug",
+    "section": "media",
+    "kind": "apt",
+    "package": "stereo-werkkzeug",
+    "sizes": true,
+    "note": "stereo_werkkzeug_note"
+  },
+  {
     "id": "filmcraft",
     "name": "FilmCraft",
     "section": "media",

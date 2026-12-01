@@ -130,6 +130,33 @@ class Transactions(unittest.TestCase):
             action.apt_change(row,'install')
             self.assertEqual(run.call_args.args[0],['/usr/bin/apt-get','-y','--no-remove','--no-allow-unauthenticated','install','sparky-stereo-model-viewer=0.1.0+lc1'])
 
+    def test_stereo_werkkzeug_is_an_apt_entry_of_the_stereo_players_editors_and_tools(self):
+        # row 1012: procedural textures made with AI partners, beside the editors of stereo content; apt's sizes and the
+        # sentence of what it is for are said before the install, in the ten languages
+        row=catalogue.entry('stereo-werkkzeug')
+        self.assertEqual((row['section'],row['kind'],row['package']),('media','apt','stereo-werkkzeug'))
+        self.assertEqual(row['name'],'Stereo Werkkzeug')
+        self.assertTrue(row['sizes'])
+        for lang in ('en','pl','pt_BR','fr','de','es','ja','ko','zh_CN','zh_TW'):
+            said=json.loads((SOURCE/'lang'/(lang+'.json')).read_text())[row['note']]
+            self.assertIn('Farbrausch',said,lang)
+            self.assertIn('3D',said,lang)
+        version=types.SimpleNamespace(version='0.9-1+lc1',origins=[types.SimpleNamespace(origin='Sparky Stereo OS',trusted=True)],downloadable=True)
+        cache={'stereo-werkkzeug':types.SimpleNamespace(candidate=version)}
+        self.assertTrue(action.visible(row,cache,{'bino'}))
+        self.assertFalse(action.visible(row,{},{'bino'}))
+        # with its sizes said, the action takes apt's download-only step first, then the install (as DisplayCAL's)
+        ran=[]
+
+        def popen(command,**kwargs):
+            ran.append(command)
+            return types.SimpleNamespace(returncode=0,stdout=iter(()),wait=lambda: 0)
+        with patch.dict(sys.modules,apt=types.SimpleNamespace(Cache=lambda: cache)), patch.object(action,'only_ours',return_value=set()), \
+                patch.object(action,'held'), patch.object(action.subprocess,'Popen',side_effect=popen):
+            action.apt_change(row,'install')
+        self.assertEqual(ran,[['/usr/bin/apt-get','--download-only','-y','--no-remove','--no-allow-unauthenticated','install','stereo-werkkzeug=0.9-1+lc1'],
+                              ['/usr/bin/apt-get','-y','--no-remove','--no-allow-unauthenticated','install','stereo-werkkzeug=0.9-1+lc1']])
+
     def test_visibility_follows_archive_and_edition_policy(self):
         cache={'simple-scan':types.SimpleNamespace(candidate=types.SimpleNamespace(downloadable=True))}
         self.assertTrue(action.visible(catalogue.entry('simple-scan'),cache,{'bino'}))

@@ -87,5 +87,6 @@
   "tree_extract_failed": "{name}：无法解包归档文件 {file}（{why}）。未安装任何内容。",
   "tree_not_ours": "{path} 已经有一份并非此应用中心安装的 {name}。该副本保持原样。若要安装新副本，请先移除原有副本。",
   "betterbird_note": "Betterbird 是 Betterbird Project 修正并扩充的 Thunderbird。从项目自己的地址原样下载项目发布的英语（美国）版本，并按其 SHA-256 校验。它不会自行更新。此条目更新后即可获得新版本。ThunderAI 扩展不会随 Betterbird 安装。在 Betterbird 中添加后，它会以“系统设置 > 伙伴”中的文本选项作为初始设置。",
-  "betterbird_comment": "收发邮件，管理日历和联系人"
+  "betterbird_comment": "收发邮件，管理日历和联系人",
+  "stereo_werkkzeug_note": "源自 Farbrausch 的 werkkzeug、与 AI 伙伴一起制作的程序化纹理：亲手搭建纹理，或让程序为您选择的图片找出生成过程，并以 3D 查看其浮雕。"
 }

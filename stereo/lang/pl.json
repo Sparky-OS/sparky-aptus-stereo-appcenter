@@ -87,5 +87,6 @@
   "tree_extract_failed": "{name}: nie udało się rozpakować archiwum {file} ({why}). Niczego nie zainstalowano.",
   "tree_not_ours": "W {path} jest już kopia programu {name}, której nie zainstalowało to centrum aplikacji. Pozostawiono ją bez zmian. Usuń ją przed zainstalowaniem nowej kopii.",
   "betterbird_note": "Betterbird to wersja Thunderbird rozwijana przez Betterbird Project, z jego poprawkami i dodatkami. Wersja w języku angielskim (USA) jest pobierana w postaci opublikowanej pod adresem projektu i sprawdzana według jego sumy SHA-256. Program nie aktualizuje się sam. Nowsza wersja jest dostępna po aktualizacji tej pozycji. Rozszerzenie ThunderAI nie jest instalowane razem z programem. Po dodaniu go w programie Betterbird przyjmuje na początek wybór dla tekstu ze strony „Partnerzy” w Ustawieniach systemowych.",
-  "betterbird_comment": "Czytanie i pisanie poczty z kalendarzami i kontaktami"
+  "betterbird_comment": "Czytanie i pisanie poczty z kalendarzami i kontaktami",
+  "stereo_werkkzeug_note": "Tekstury proceduralne z werkkzeug grupy Farbrausch, tworzone z partnerami AI: zbuduj teksturę albo pozwól programowi znaleźć procedury dla wybranego obrazu i zobacz jej rzeźbę w 3D."
 }

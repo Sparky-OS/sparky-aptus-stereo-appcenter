@@ -88,5 +88,7 @@
   "tree_not_ours": "{path} contient déjà une copie de {name} que ce centre d’applications n’a pas installée. Elle a été conservée telle quelle. Supprimez d’abord cette copie pour installer la nouvelle.",
   "betterbird_note": "Betterbird est la version de Thunderbird du Betterbird Project, avec ses correctifs et ses ajouts. La version en anglais américain est téléchargée telle que le projet la publie à sa propre adresse et vérifiée avec sa somme SHA-256. Elle ne se met pas à jour seule. Une nouvelle version arrive avec une mise à jour de cette entrée. Le module ThunderAI n’est pas installé avec Betterbird. Si vous l’ajoutez dans Betterbird, il reprend au départ le choix pour le texte de la page « Partenaires » de Configuration du système.",
   "betterbird_comment": "Lire et écrire des courriels, avec agendas et contacts",
-  "stereo_werkkzeug_note": "Des textures procédurales issues du werkkzeug de Farbrausch, créées avec des partenaires IA : construisez une texture, ou laissez le programme trouver les procédures d'une image que vous choisissez, et voyez son relief en 3D."
+  "stereo_werkkzeug_note": "Des textures procédurales issues du werkkzeug de Farbrausch, créées avec des partenaires IA : construisez une texture, ou laissez le programme trouver les procédures d'une image que vous choisissez, et voyez son relief en 3D.",
+  "guide": "Lire le guide",
+  "guide_english": "Lire le guide (en anglais)"
 }

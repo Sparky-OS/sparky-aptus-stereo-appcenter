@@ -83,7 +83,11 @@
     "kind": "apt",
     "package": "stereo-werkkzeug",
     "sizes": true,
-    "note": "stereo_werkkzeug_note"
+    "note": "stereo_werkkzeug_note",
+    "guide": {
+      "url": "https://github.com/Sparky-OS/sparky-stereo-os/blob/main/docs/guides/stereo-werkkzeug.{lang}.md",
+      "languages": ["en", "pl", "pt-BR", "fr", "de", "es", "ja", "ko", "zh-CN", "zh-TW"]
+    }
   },
   {
     "id": "filmcraft",

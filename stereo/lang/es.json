@@ -88,5 +88,7 @@
   "tree_not_ours": "{path} ya contiene una copia de {name} que este centro de aplicaciones no instaló. Se conservó tal como estaba. Para instalar esta copia, elimina primero la anterior.",
   "betterbird_note": "Betterbird es Thunderbird con las correcciones y mejoras de Betterbird Project. Se descarga su versión en inglés de Estados Unidos desde su dirección, tal como la publican, y se comprueba con su SHA-256. No se actualiza por sí solo. Las versiones más recientes llegan con una actualización de esta entrada. El complemento ThunderAI no se instala con Betterbird. Al añadirlo en Betterbird, empieza con la opción de texto de «Colaboradores», en Preferencias del sistema.",
   "betterbird_comment": "Leer y escribir correo con calendarios y contactos",
-  "stereo_werkkzeug_note": "Texturas procedurales a partir del werkkzeug de Farbrausch, hechas con compañeros de IA: construya una textura, o deje que el programa encuentre los procedimientos de una imagen que usted elija, y vea su relieve en 3D."
+  "stereo_werkkzeug_note": "Texturas procedurales a partir del werkkzeug de Farbrausch, hechas con compañeros de IA: construya una textura, o deje que el programa encuentre los procedimientos de una imagen que usted elija, y vea su relieve en 3D.",
+  "guide": "Leer la guía",
+  "guide_english": "Leer la guía (en inglés)"
 }

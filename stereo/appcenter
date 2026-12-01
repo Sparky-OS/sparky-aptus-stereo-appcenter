@@ -80,6 +80,14 @@ def render():
                 # the tools this entry installs with it, with apt's sizes, before the person installs
                 lines = ''.join(f'<span>{e(line)}</span><br>' for line in current['tools']['text'])
                 note += f'<p class="download tools">{lines}</p>'
+            if row.get('guide'):
+                # the program's own guide, in the page's language where it is written, else the English one, said so
+                tag = language().replace('_', '-')
+                shown = tag if tag in row['guide']['languages'] else tag.split('-')[0]
+                if shown not in row['guide']['languages']:
+                    shown = 'en'
+                label = text['guide'] if shown != 'en' or tag.split('-')[0] == 'en' else text['guide_english']
+                note += f'<p class="guide"><a href="{e(row["guide"]["url"].format(lang=shown))}">{e(label)}</a></p>'
             cards.append(f'<article id="entry-{row["id"]}"><h3>{e(row["name"])}</h3>'
                          f'<p class="state">{e(indicator)}</p>{note}'
                          f'<p class="error">{e(current["error"])}</p>'

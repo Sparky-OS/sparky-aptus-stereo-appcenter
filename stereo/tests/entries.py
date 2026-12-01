@@ -157,6 +157,33 @@ class Transactions(unittest.TestCase):
         self.assertEqual(ran,[['/usr/bin/apt-get','--download-only','-y','--no-remove','--no-allow-unauthenticated','install','stereo-werkkzeug=0.9-1+lc1'],
                               ['/usr/bin/apt-get','-y','--no-remove','--no-allow-unauthenticated','install','stereo-werkkzeug=0.9-1+lc1']])
 
+    def test_stereo_werkkzeug_card_links_its_guide_in_the_page_language(self):
+        # row 1012, continuation 2: the card links the program's guide in the person's language; a language the guide
+        # is not written in gets the English guide, and the link says it is English
+        spec = importlib.util.spec_from_loader('page', importlib.machinery.SourceFileLoader('page', str(SOURCE/'appcenter')))
+        page = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(page)
+        zram = dict(installed=False,title='zram',description='',state='absent',restart='',error='',button='Install')
+        states = {row['id']:dict(installed=False,error='',visible=True) for row in catalogue.entries()}
+        base = 'https://github.com/Sparky-OS/sparky-stereo-os/blob/main/docs/guides/stereo-werkkzeug.'
+        for env, tag, label in (('pt_BR.UTF-8','pt-BR','Ler o guia'), ('en_US.UTF-8','en','Read the guide'), ('es_AR.UTF-8','es','Leer la guía'),
+                                ('zh_TW.UTF-8','zh-TW','閱讀指南'), ('it_IT.UTF-8','en','Read the guide (in English)')):
+            results = [subprocess.CompletedProcess([],0,json.dumps(zram)),subprocess.CompletedProcess([],0,json.dumps(states))]
+            with patch.dict(os.environ,{'LANG':env,'LANGUAGE':'','LC_ALL':'','LC_MESSAGES':''}), patch.object(page.subprocess,'run',side_effect=results):
+                html = page.render()
+            card = html[html.index('id="entry-stereo-werkkzeug"'):]
+            card = card[:card.index('</article>')]
+            self.assertIn(f'<a href="{base}{tag}.md">{label}</a>',card,env)
+            if env.startswith('es_AR'):
+                # the country's own file (SparkyLinux's es_AR) lacks the edition's sentence: it is said in Spanish, not English
+                self.assertIn('texturas procedurales',card.lower(),card)
+        # control: an entry without a guide shows no guide link
+        results = [subprocess.CompletedProcess([],0,json.dumps(zram)),subprocess.CompletedProcess([],0,json.dumps(states))]
+        with patch.object(page.subprocess,'run',side_effect=results):
+            html = page.render()
+        card = html[html.index('id="entry-blender"'):] if 'id="entry-blender"' in html else html[html.index('id="entry-bino"'):]
+        self.assertNotIn('class="guide"',card[:card.index('</article>')])
+
     def test_visibility_follows_archive_and_edition_policy(self):
         cache={'simple-scan':types.SimpleNamespace(candidate=types.SimpleNamespace(downloadable=True))}
         self.assertTrue(action.visible(catalogue.entry('simple-scan'),cache,{'bino'}))

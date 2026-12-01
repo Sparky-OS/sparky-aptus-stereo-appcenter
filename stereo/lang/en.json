@@ -88,5 +88,7 @@
   "tree_not_ours": "{path} already holds a copy of {name} that this app center did not install. It was left as it is and nothing was changed; remove that copy first to install this one.",
   "betterbird_note": "Betterbird, the Thunderbird of the Betterbird Project with their fixes and additions: their English (US) build, downloaded from their address exactly as they publish it and checked against their SHA-256. It does not update itself: a newer release arrives with a newer version of this entry. The ThunderAI add-on is not installed with it; when you add it in Betterbird, it starts from the text choice of System Settings, Partners.",
   "betterbird_comment": "Read and write mail, with calendars and contacts",
-  "stereo_werkkzeug_note": "Procedural textures from Farbrausch's werkkzeug, made with AI partners: build a texture, or let the program find the procedures for a picture you choose, and see its relief in 3D."
+  "stereo_werkkzeug_note": "Procedural textures from Farbrausch's werkkzeug, made with AI partners: build a texture, or let the program find the procedures for a picture you choose, and see its relief in 3D.",
+  "guide": "Read the guide",
+  "guide_english": "Read the guide (in English)"
 }

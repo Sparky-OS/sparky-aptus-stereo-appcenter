@@ -88,5 +88,7 @@
   "tree_not_ours": "{path}에 이 앱 센터에서 설치하지 않은 {name}의 복사본이 이미 있습니다. 기존 복사본을 그대로 두었습니다. 새 복사본을 설치하려면 기존 복사본을 먼저 제거하십시오.",
   "betterbird_note": "Betterbird는 Betterbird Project에서 수정 사항과 추가 기능을 적용한 Thunderbird입니다. 프로젝트 주소에서 공개된 영어(미국) 빌드를 그대로 다운로드하고 프로젝트의 SHA-256으로 확인합니다. 자체 업데이트는 하지 않습니다. 이 항목이 업데이트되면 새 버전을 받을 수 있습니다. ThunderAI 추가 기능은 함께 설치되지 않습니다. Betterbird에서 추가하면 시스템 설정의 파트너 페이지에서 선택한 텍스트 설정을 처음에 사용합니다.",
   "betterbird_comment": "메일 읽기 및 쓰기, 캘린더와 연락처",
-  "stereo_werkkzeug_note": "Farbrausch의 werkkzeug에서 온, AI 파트너와 함께 만드는 절차적 텍스처입니다. 텍스처를 직접 만들거나, 고른 그림의 절차를 프로그램이 찾게 하고, 그 요철을 3D로 볼 수 있습니다."
+  "stereo_werkkzeug_note": "Farbrausch의 werkkzeug에서 온, AI 파트너와 함께 만드는 절차적 텍스처입니다. 텍스처를 직접 만들거나, 고른 그림의 절차를 프로그램이 찾게 하고, 그 요철을 3D로 볼 수 있습니다.",
+  "guide": "안내서 읽기",
+  "guide_english": "안내서 읽기 (영어)"
 }

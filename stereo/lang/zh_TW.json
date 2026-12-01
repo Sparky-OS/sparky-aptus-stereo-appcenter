@@ -88,5 +88,7 @@
   "tree_not_ours": "{path} 已有一份 {name}，是透過其他方式安裝的。已保留該副本原樣。若要安裝新副本，請先移除原有副本。",
   "betterbird_note": "Betterbird 是 Betterbird Project 修正並擴充的 Thunderbird。從專案自己的位址原樣下載其發佈的美國英文版本，並以其 SHA-256 驗證。它不會自行更新。此項目更新後即可取得新版本。ThunderAI 附加元件沒有隨 Betterbird 安裝。在 Betterbird 中加入後，它會使用「系統設定 > 夥伴」中的文字選項作為初始設定。",
   "betterbird_comment": "收發郵件，管理行事曆和聯絡人",
-  "stereo_werkkzeug_note": "源自 Farbrausch 的 werkkzeug、與 AI 夥伴一起製作的程序化紋理：親手搭建紋理，或讓程式為您選擇的圖片找出生成程序，並以 3D 檢視其浮雕。"
+  "stereo_werkkzeug_note": "源自 Farbrausch 的 werkkzeug、與 AI 夥伴一起製作的程序化紋理：親手搭建紋理，或讓程式為您選擇的圖片找出生成程序，並以 3D 檢視其浮雕。",
+  "guide": "閱讀指南",
+  "guide_english": "閱讀指南（英文）"
 }

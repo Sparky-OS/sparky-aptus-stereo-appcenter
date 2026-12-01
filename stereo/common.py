@@ -26,8 +26,14 @@ def language():
 
 
 def messages():
+    # English, then the language, then its country's own file: a country's file (es_AR, from SparkyLinux) that lacks a
+    # sentence the edition added says it in that language (es), not in English
     text = json.loads((LANGDIR / 'en.json').read_text())
-    text.update(json.loads((LANGDIR / (language() + '.json')).read_text()))
+    name = language()
+    bare = name.split('_')[0]
+    if bare != name and (LANGDIR / (bare + '.json')).is_file():
+        text.update(json.loads((LANGDIR / (bare + '.json')).read_text()))
+    text.update(json.loads((LANGDIR / (name + '.json')).read_text()))
     return text
 
 

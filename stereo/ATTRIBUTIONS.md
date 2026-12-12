@@ -41,6 +41,5 @@ It drives ArgyllCMS by Graeme W. Gill (https://www.argyllcms.com/; Debian's argy
 DisplayCAL requires calibrator hardware, a colorimeter or a spectrophotometer; this entry says so beside its button.
 The install action in the Info Centre's Stereo 3D and Deep Colour page is this entry's own action; the tools mechanism it reports sizes with is ORDER 565's.
 
-[La Sarraz](https://huggingface.co/datasets/mini99/Gaussian-Splat/blob/3421ab991d9635a6e0003a52c3cfebdc070ee2ef/README.md)
-by mini99 is available unchanged under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+[La Sarraz](https://huggingface.co/datasets/mini99/Gaussian-Splat/blob/3421ab991d9635a6e0003a52c3cfebdc070ee2ef/README.md) by mini99 is available unchanged under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The scene comes from the publisher on request for Harry Chen’s Spirula Studio.

@@ -91,9 +91,9 @@
   "stereo_werkkzeug_note": "Des textures procédurales issues du werkkzeug de Farbrausch, créées avec des partenaires IA : construisez une texture, ou laissez le programme trouver les procédures d'une image que vous choisissez, et voyez son relief en 3D.",
   "guide": "Lire le guide",
   "guide_english": "Lire le guide (en anglais)",
-  "spirula-sarraz_note": "Après le téléchargement, choisissez Ouvrir un exemple dans le menu Fichier de Spirula Studio.",
-  "scene_offline": "Serveur inaccessible. Vérifiez la connexion Internet et réessayez.",
-  "scene_transfer": "Échec du téléchargement. Réessayez plus tard.",
-  "scene_checksum": "La taille ou la somme SHA-256 diffère. Fichier refusé. Recherchez des mises à jour dans Stereo APTus.",
-  "scene_save": "Impossible d’enregistrer le fichier. Vérifiez l’espace disponible et les droits d’écriture, puis réessayez."
+  "spirula_example_note": "Après le téléchargement, choisissez Ouvrir un exemple dans le menu Fichier de Spirula Studio.",
+  "download_offline": "Serveur inaccessible. Vérifiez la connexion Internet et réessayez.",
+  "download_transfer": "Échec du téléchargement. Réessayez plus tard.",
+  "download_checksum": "La taille ou la somme SHA-256 diffère. Fichier refusé. Recherchez des mises à jour dans Stereo APTus.",
+  "download_save": "Impossible d’enregistrer le fichier. Vérifiez l’espace disponible et les droits d’écriture, puis réessayez."
 }

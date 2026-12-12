@@ -534,6 +534,7 @@
   {
     "id": "spirula-sarraz",
     "name": "Spirula Studio · La Sarraz",
+    "note": "spirula_example_note",
     "section": "media",
     "kind": "download",
     "page": "graphics-editors.html",

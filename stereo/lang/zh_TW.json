@@ -91,9 +91,9 @@
   "stereo_werkkzeug_note": "源自 Farbrausch 的 werkkzeug、與 AI 夥伴一起製作的程序化紋理：親手搭建紋理，或讓程式為您選擇的圖片找出生成程序，並以 3D 檢視其浮雕。",
   "guide": "閱讀指南",
   "guide_english": "閱讀指南（英文）",
-  "spirula-sarraz_note": "下載後，在 Spirula Studio 的檔案選單中選擇「開啟範例」。",
-  "scene_offline": "無法連線到伺服器。請檢查網路連線後重試。",
-  "scene_transfer": "下載失敗。請稍後再試。",
-  "scene_checksum": "檔案大小或 SHA-256 不符，已拒絕該檔案。請在 Stereo APTus 檢查更新。",
-  "scene_save": "無法儲存檔案。請檢查可用空間與權限後重試。"
+  "spirula_example_note": "下載後，在 Spirula Studio 的檔案選單中選擇「開啟範例」。",
+  "download_offline": "無法連線到伺服器。請檢查網路連線後重試。",
+  "download_transfer": "下載失敗。請稍後再試。",
+  "download_checksum": "檔案大小或 SHA-256 不符，已拒絕該檔案。請在 Stereo APTus 檢查更新。",
+  "download_save": "無法儲存檔案。請檢查可用空間與權限後重試。"
 }

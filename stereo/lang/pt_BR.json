@@ -91,9 +91,9 @@
   "stereo_werkkzeug_note": "Texturas procedurais a partir do werkkzeug da Farbrausch, feitas com parceiros de IA: monte uma textura, ou deixe o programa encontrar os procedimentos de uma imagem que você escolher, e veja o relevo dela em 3D.",
   "guide": "Ler o guia",
   "guide_english": "Ler o guia (em inglês)",
-  "spirula-sarraz_note": "Após baixar, escolha Abrir um exemplo no menu Arquivo do Spirula Studio.",
-  "scene_offline": "Servidor inacessível. Confira a conexão com a internet e tente de novo.",
-  "scene_transfer": "Falha no download. Tente mais tarde.",
-  "scene_checksum": "O tamanho ou o SHA-256 é diferente. Arquivo recusado. Confira se há atualizações no Stereo APTus.",
-  "scene_save": "Não foi possível salvar o arquivo. Confira o espaço livre e as permissões e tente novamente."
+  "spirula_example_note": "Após baixar, escolha Abrir um exemplo no menu Arquivo do Spirula Studio.",
+  "download_offline": "Servidor inacessível. Confira a conexão com a internet e tente de novo.",
+  "download_transfer": "Falha no download. Tente mais tarde.",
+  "download_checksum": "O tamanho ou o SHA-256 é diferente. Arquivo recusado. Confira se há atualizações no Stereo APTus.",
+  "download_save": "Não foi possível salvar o arquivo. Confira o espaço livre e as permissões e tente novamente."
 }

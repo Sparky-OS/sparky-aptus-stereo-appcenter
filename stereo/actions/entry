@@ -12,12 +12,11 @@ import sys
 import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common import BASE, PACKAGE, messages, install_downloads
-from catalogue import entries, entry
+from catalogue import DOWNLOADS, entries, entry, credited_download
 import tools
 
 ENGINE = '/usr/bin/sparky-stereo-problems'
 ACTION = str(BASE / 'actions/entry')
-DOWNLOADS = Path('/var/cache') / PACKAGE
 ONLY_OURS = Path('/etc/apt/preferences.d/sparky-stereo-only-ours')
 ENV = dict(os.environ, PATH='/usr/sbin:/usr/bin:/sbin:/bin', DEBIAN_FRONTEND='noninteractive')
 ENV.pop('PKEXEC_UID', None)
@@ -70,7 +69,7 @@ def installed(row):
         return vendortree.installed(row)
     if row['kind'] == 'download':
         path = DOWNLOADS / row['filename']
-        if not path.is_file():
+        if not path.is_file() or (credited_download(row) and path.stat().st_size != row['size']):
             return False
         with path.open('rb') as stream:
             return hashlib.file_digest(stream, 'sha256').hexdigest() == row['sha256']
@@ -147,7 +146,7 @@ def downloads_note(cache, installed_now, rows):
     # which packages declare a download is read once; only the entries that can bring one of them in are resolved (resolving every
     # entry takes minutes, and nothing changes for the rest)
     for row in rows:
-        if (row['kind'] not in ('appimage', 'tree') and row['id'] != 'spirula-sarraz') or installed_now[row['id']]:
+        if (row['kind'] not in ('appimage', 'tree') and not credited_download(row)) or installed_now[row['id']]:
             continue
         if state is None:
             state = reader.metered() if mode == 'metered' else ('no', 'not asked')
@@ -402,16 +401,16 @@ def flatpak_change(row, operation, found=None):
 
 
 def download(row, operation, found=None):
-    if row['id'] != 'spirula-sarraz':
+    if not credited_download(row):
         return fetch_file(row, operation)
     try:
         fetch_file(row, operation, ['-q', '-4', '--max-filesize', str(row['size'])])
     except subprocess.CalledProcessError as error:
-        key = {5: 'scene_offline', 6: 'scene_offline', 7: 'scene_offline', 23: 'scene_save',
-               63: 'scene_checksum'}.get(error.returncode, 'scene_transfer')
+        key = {5: 'download_offline', 6: 'download_offline', 7: 'download_offline', 23: 'download_save',
+               63: 'download_checksum'}.get(error.returncode, 'download_transfer')
         raise RuntimeError(messages()[key]) from error
     except OSError as error:
-        raise RuntimeError(messages()['scene_save']) from error
+        raise RuntimeError(messages()['download_save']) from error
 
 
 def fetch_file(row, operation, options=()):
@@ -428,10 +427,9 @@ def fetch_file(row, operation, options=()):
                         '--output', str(candidate), row['url']], check=True)
         with candidate.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-        if row['id'] == 'spirula-sarraz' and (candidate.stat().st_size != row['size'] or digest != row['sha256']):
-            raise RuntimeError(messages()['scene_checksum'])
-        if digest != row['sha256']:
-            raise RuntimeError(messages()['checksum_failed'])
+        sized = credited_download(row)
+        if digest != row['sha256'] or (sized and candidate.stat().st_size != row['size']):
+            raise RuntimeError(messages()['download_checksum' if sized else 'checksum_failed'])
         candidate.chmod(0o644)
         candidate.replace(path)
     print(messages()['download_ready'].format(path=path))
@@ -453,9 +451,9 @@ def announce(row, found):
     for line in tools.lines(row, found):
         print(line, flush=True)
     downloads = []
-    if row['id'] == 'spirula-sarraz':
+    if credited_download(row):
         print(messages()['download_size'], row['size'], 'B', row['author'], row['licence'], row['documentation'], flush=True)
-    if row['kind'] in ('appimage', 'tree') or row['id'] == 'spirula-sarraz':
+    if row['kind'] in ('appimage', 'tree') or credited_download(row):
         downloads.append(dict(package=row['name'], version=row['version'], size=row['size'], source=row['url']))
     if found:
         downloads.append(tools.download(found))

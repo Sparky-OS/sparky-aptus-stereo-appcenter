@@ -91,9 +91,9 @@
   "stereo_werkkzeug_note": "Farbrausch의 werkkzeug에서 온, AI 파트너와 함께 만드는 절차적 텍스처입니다. 텍스처를 직접 만들거나, 고른 그림의 절차를 프로그램이 찾게 하고, 그 요철을 3D로 볼 수 있습니다.",
   "guide": "안내서 읽기",
   "guide_english": "안내서 읽기 (영어)",
-  "spirula-sarraz_note": "다운로드한 후 Spirula Studio의 파일 메뉴에서 예제 열기를 선택하세요.",
-  "scene_offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
-  "scene_transfer": "다운로드에 실패했습니다. 나중에 다시 시도하세요.",
-  "scene_checksum": "크기 또는 SHA-256이 달라 파일을 거부했습니다. Stereo APTus에서 업데이트를 확인하세요.",
-  "scene_save": "파일을 저장할 수 없습니다. 여유 공간과 권한을 확인하고 다시 시도하세요."
+  "spirula_example_note": "다운로드한 후 Spirula Studio의 파일 메뉴에서 예제 열기를 선택하세요.",
+  "download_offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
+  "download_transfer": "다운로드에 실패했습니다. 나중에 다시 시도하세요.",
+  "download_checksum": "크기 또는 SHA-256이 달라 파일을 거부했습니다. Stereo APTus에서 업데이트를 확인하세요.",
+  "download_save": "파일을 저장할 수 없습니다. 여유 공간과 권한을 확인하고 다시 시도하세요."
 }

@@ -90,5 +90,10 @@
   "betterbird_comment": "收发邮件，管理日历和联系人",
   "stereo_werkkzeug_note": "源自 Farbrausch 的 werkkzeug、与 AI 伙伴一起制作的程序化纹理：亲手搭建纹理，或让程序为您选择的图片找出生成过程，并以 3D 查看其浮雕。",
   "guide": "阅读指南",
-  "guide_english": "阅读指南（英文）"
+  "guide_english": "阅读指南（英文）",
+  "spirula-sarraz_note": "下载后，在 Spirula Studio 的文件菜单中选择“打开示例”。",
+  "scene_offline": "无法连接服务器。请检查网络连接后重试。",
+  "scene_transfer": "下载失败。请稍后重试。",
+  "scene_checksum": "文件大小或 SHA-256 不符，已拒绝该文件。请在 Stereo APTus 中检查更新。",
+  "scene_save": "无法保存文件。请检查可用空间和权限后重试。"
 }

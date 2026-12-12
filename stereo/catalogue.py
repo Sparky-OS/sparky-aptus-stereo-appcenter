@@ -36,3 +36,12 @@ def store_request(uri):
         if row['kind'] == 'store' and uri in (f"aptus://stereo_entry_{row['id']}_open", f"aptus://storeopen_{row['id']}"):
             return row
     return None
+
+
+def scene_details(row, text):
+    """Credit, licence and transfer size on both entry pages."""
+    from html import escape as e
+    return (f'<p><a href="{e(row["documentation"])}">{e(row["author"])}</a> · '
+            f'<a href="{e(row["licence_url"])}">{e(row["licence"])}</a> · '
+            f'{e(text["download_size"])} {row["size"]:,} B</p>'
+            f'<p>{e(text[row["id"] + "_note"])}</p>')

@@ -54,7 +54,11 @@ def render():
             if row['kind'] == 'download':
                 button = text['remove' if selected else 'download']
                 indicator = text['downloaded'] if selected else '—'
-                note += f'<p><a href="{e(row["documentation"])}">{e(text["download_note"])}</a></p>'
+                if row['id'] == 'spirula-sarraz':
+                    from catalogue import scene_details
+                    note += scene_details(row, text)
+                else:
+                    note += f'<p><a href="{e(row["documentation"])}">{e(text["download_note"])}</a></p>'
                 if selected:
                     note += f'<p>{e("/var/cache/sparky-aptus-stereo-appcenter/" + row["filename"])}</p>'
             if row['kind'] == 'tree' and current.get('tree'):

@@ -90,5 +90,10 @@
   "betterbird_comment": "Read and write mail, with calendars and contacts",
   "stereo_werkkzeug_note": "Procedural textures from Farbrausch's werkkzeug, made with AI partners: build a texture, or let the program find the procedures for a picture you choose, and see its relief in 3D.",
   "guide": "Read the guide",
-  "guide_english": "Read the guide (in English)"
+  "guide_english": "Read the guide (in English)",
+  "spirula-sarraz_note": "After downloading, choose Open an example in Spirula Studio’s File menu.",
+  "scene_offline": "Cannot reach the server. Check your internet connection and try again.",
+  "scene_transfer": "Download failed. Try again later.",
+  "scene_checksum": "The size or SHA-256 differs. The file was refused. Check for updates in Stereo APTus.",
+  "scene_save": "Cannot save the file. Check free space and permissions, then try again."
 }

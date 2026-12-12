@@ -90,5 +90,10 @@
   "betterbird_comment": "Czytanie i pisanie poczty z kalendarzami i kontaktami",
   "stereo_werkkzeug_note": "Tekstury proceduralne z werkkzeug grupy Farbrausch, tworzone z partnerami AI: zbuduj teksturę albo pozwól programowi znaleźć procedury dla wybranego obrazu i zobacz jej rzeźbę w 3D.",
   "guide": "Przeczytaj przewodnik",
-  "guide_english": "Przeczytaj przewodnik (po angielsku)"
+  "guide_english": "Przeczytaj przewodnik (po angielsku)",
+  "spirula-sarraz_note": "Po pobraniu wybierz Otwórz przykład w menu Plik programu Spirula Studio.",
+  "scene_offline": "Nie można połączyć się z serwerem. Sprawdź połączenie z internetem i spróbuj ponownie.",
+  "scene_transfer": "Pobieranie nie powiodło się. Spróbuj później.",
+  "scene_checksum": "Rozmiar lub suma SHA-256 jest inna. Odrzucono plik. Sprawdź aktualizacje w Stereo APTus.",
+  "scene_save": "Nie można zapisać pliku. Sprawdź wolne miejsce i uprawnienia, a następnie spróbuj ponownie."
 }

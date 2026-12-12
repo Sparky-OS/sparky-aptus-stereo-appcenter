@@ -90,5 +90,10 @@
   "betterbird_comment": "Leer y escribir correo con calendarios y contactos",
   "stereo_werkkzeug_note": "Texturas procedurales a partir del werkkzeug de Farbrausch, hechas con compañeros de IA: construya una textura, o deje que el programa encuentre los procedimientos de una imagen que usted elija, y vea su relieve en 3D.",
   "guide": "Leer la guía",
-  "guide_english": "Leer la guía (en inglés)"
+  "guide_english": "Leer la guía (en inglés)",
+  "spirula-sarraz_note": "Tras la descarga, elige Abrir un ejemplo en el menú Archivo de Spirula Studio.",
+  "scene_offline": "No se puede acceder al servidor. Revisa la conexión a Internet e inténtalo de nuevo.",
+  "scene_transfer": "Falló la descarga. Vuelve a intentarlo más tarde.",
+  "scene_checksum": "El tamaño o la suma SHA-256 no coincide. Se rechazó el archivo. Busca actualizaciones en Stereo APTus.",
+  "scene_save": "No se puede guardar el archivo. Revisa el espacio libre y los permisos y vuelve a intentarlo."
 }

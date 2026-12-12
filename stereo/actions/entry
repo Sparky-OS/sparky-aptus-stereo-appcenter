@@ -147,7 +147,7 @@ def downloads_note(cache, installed_now, rows):
     # which packages declare a download is read once; only the entries that can bring one of them in are resolved (resolving every
     # entry takes minutes, and nothing changes for the rest)
     for row in rows:
-        if row['kind'] not in ('appimage', 'tree') or installed_now[row['id']]:
+        if (row['kind'] not in ('appimage', 'tree') and row['id'] != 'spirula-sarraz') or installed_now[row['id']]:
             continue
         if state is None:
             state = reader.metered() if mode == 'metered' else ('no', 'not asked')
@@ -402,6 +402,19 @@ def flatpak_change(row, operation, found=None):
 
 
 def download(row, operation, found=None):
+    if row['id'] != 'spirula-sarraz':
+        return fetch_file(row, operation)
+    try:
+        fetch_file(row, operation, ['-q', '-4', '--max-filesize', str(row['size'])])
+    except subprocess.CalledProcessError as error:
+        key = {5: 'scene_offline', 6: 'scene_offline', 7: 'scene_offline', 23: 'scene_save',
+               63: 'scene_checksum'}.get(error.returncode, 'scene_transfer')
+        raise RuntimeError(messages()[key]) from error
+    except OSError as error:
+        raise RuntimeError(messages()['scene_save']) from error
+
+
+def fetch_file(row, operation, options=()):
     path = DOWNLOADS / row['filename']
     if operation == 'remove':
         path.unlink(missing_ok=True)
@@ -410,11 +423,13 @@ def download(row, operation, found=None):
     # Download to a private file. The public path appears only after verification.
     with tempfile.TemporaryDirectory(prefix='.download-', dir=DOWNLOADS) as directory:
         candidate = Path(directory) / 'payload'
-        subprocess.run(['/usr/bin/curl', '--fail', '--location', '--proto', '=https',
+        subprocess.run(['/usr/bin/curl', *options, '--fail', '--location', '--proto', '=https',
                         '--proto-redir', '=https', '--connect-timeout', '30', '--max-time', '600',
                         '--output', str(candidate), row['url']], check=True)
         with candidate.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        if row['id'] == 'spirula-sarraz' and (candidate.stat().st_size != row['size'] or digest != row['sha256']):
+            raise RuntimeError(messages()['scene_checksum'])
         if digest != row['sha256']:
             raise RuntimeError(messages()['checksum_failed'])
         candidate.chmod(0o644)
@@ -438,7 +453,9 @@ def announce(row, found):
     for line in tools.lines(row, found):
         print(line, flush=True)
     downloads = []
-    if row['kind'] in ('appimage', 'tree'):
+    if row['id'] == 'spirula-sarraz':
+        print(messages()['download_size'], row['size'], 'B', row['author'], row['licence'], row['documentation'], flush=True)
+    if row['kind'] in ('appimage', 'tree') or row['id'] == 'spirula-sarraz':
         downloads.append(dict(package=row['name'], version=row['version'], size=row['size'], source=row['url']))
     if found:
         downloads.append(tools.download(found))

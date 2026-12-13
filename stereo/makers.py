@@ -348,7 +348,7 @@ class Codex(Maker):
         if result.returncode or 'Verified OK' not in result.stdout + result.stderr:
             lines = [line for line in (result.stderr + result.stdout).splitlines() if line.strip() and 'deprecated' not in line]
             raise Refused(say('maker_unverified', name=self.name,
-                              what='Sigstore: ' + (lines[-1][-200:] if lines else f'cosign exit {result.returncode}')))
+                              what='Sigstore: ' + (lines[-1][:240] if lines else f'cosign exit {result.returncode}')))
 
     @staticmethod
     def link(path, target):
@@ -469,7 +469,7 @@ class Claude(Maker):
         if result.returncode or not valid or any(fields[-1] != self.row['signer'] for fields in valid):
             lines = [line for line in result.stderr.splitlines() if line.strip()]
             raise Refused(say('maker_unverified', name=self.name,
-                              what='OpenPGP: ' + (lines[-1][-200:] if lines else f'gpgv exit {result.returncode}')))
+                              what='OpenPGP: ' + (lines[-1][:240] if lines else f'gpgv exit {result.returncode}')))
 
     def remove(self):
         removed = []

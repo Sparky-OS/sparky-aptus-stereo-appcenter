@@ -410,6 +410,17 @@ class Card(unittest.TestCase):
         page = self.render(None, refused=makers.Refused(sentence), kept='Changing Stereo APTus failed.\n' + sentence)
         self.assertEqual(page.count(sentence), 1)
 
+    def test_a_tool_refusal_the_engine_keeps_is_said_once(self):
+        import mainpages
+        import tools
+        said = 'The tools Codex CLI needs cannot be installed: x.'
+        with patch.object(makers, 'person', return_value=pwd.getpwuid(os.getuid())), \
+                patch.object(makers, 'installed', return_value=None), patch.object(makers, 'resolve', return_value=None), \
+                patch.object(mainpages, 'problem_text', return_value=said), patch.object(tools, 'plan', side_effect=tools.Refused(said)):
+            mainpages.BASE = SOURCE
+            page = mainpages.render(catalogue.entry('codex'))
+        self.assertEqual(page.count(said), 1)
+
     def test_curl_lines_stay_out_of_the_sentence(self):
         with patch.object(makers.subprocess, 'run', side_effect=subprocess.CalledProcessError(6, ['curl'])) as run, \
                 self.assertRaises(makers.Refused) as caught:

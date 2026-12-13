@@ -215,7 +215,7 @@ def render_maker(row, text, main, e, removed=False):
         try:
             found = tools.plan(row)
         except tools.Refused as error:
-            found, errors = None, '\n'.join(filter(None, [errors, str(error)]))
+            found, errors = None, errors if str(error) in errors else '\n'.join(filter(None, [errors, str(error)]))
         if found:
             downloads.append(tools.download(found))
             needs = ''.join('<p class="tools">' + e(line) + '</p>' for line in tools.lines(row, found))

@@ -43,3 +43,7 @@ The install action in the Info Centre's Stereo 3D and Deep Colour page is this e
 
 [La Sarraz](https://huggingface.co/datasets/mini99/Gaussian-Splat/blob/3421ab991d9635a6e0003a52c3cfebdc070ee2ef/README.md) by mini99 is available unchanged under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The scene comes from the publisher on request for Harry Chen’s Spirula Studio.
+
+[Codex CLI](https://github.com/openai/codex) by OpenAI, Apache-2.0.
+The Chatbot page downloads the Linux x86-64 executable from OpenAI's GitHub release on request.
+The archive digest comes from the release asset. The executable digest was checked with its Sigstore bundle against OpenAI's tagged rust-release.yml workflow.

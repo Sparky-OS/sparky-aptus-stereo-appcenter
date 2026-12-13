@@ -311,6 +311,9 @@ def change(row, operation, ensure_tools=None, say=print):
         fetch(row, found, work / 'blobs', say)
         if ensure_tools:
             ensure_tools()
+        for command in row.get('commands', ()):
+            if shutil.which(command) is None:
+                raise RuntimeError(text['appimage_requirements'].format(command=command))
         new = work / 'new'
         new.mkdir(mode=0o755)
         for each in found['files']:

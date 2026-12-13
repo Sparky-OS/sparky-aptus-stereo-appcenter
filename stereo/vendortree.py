@@ -108,23 +108,6 @@ def marker_text(row):
     return '%s\n%s\n%s\n' % (row['id'], row['version'], row['manifest_sha256'])
 
 
-def other_version(row):
-    """An earlier managed command can be replaced. Only installed() verifies the current pin."""
-    base = prefix(row)
-    marker = base / '.aptus-managed'
-    if base.is_symlink() or marker.is_symlink() or not marker.is_file():
-        return None
-    parts = marker.read_text().splitlines()
-    if (len(parts) != 3 or parts[0] != row['id'] or parts[1] == row['version']
-            or not re.fullmatch(r'[0-9][0-9A-Za-z.-]*', parts[1]) or not HEX.fullmatch(parts[2])):
-        return None
-    for link, target in links(row).items():
-        if (not link.is_symlink() or os.readlink(link) != str(target) or target.is_symlink()
-                or not target.is_file() or not os.access(target, os.X_OK)):
-            return None
-    return parts[1]
-
-
 def installed(row):
     try:
         found = listing(row)

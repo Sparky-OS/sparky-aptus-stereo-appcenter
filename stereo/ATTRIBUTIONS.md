@@ -45,5 +45,10 @@ The install action in the Info Centre's Stereo 3D and Deep Colour page is this e
 The scene comes from the publisher on request for Harry Chen’s Spirula Studio.
 
 [Codex CLI](https://github.com/openai/codex) by OpenAI, Apache-2.0.
-The Chatbot page downloads the Linux x86-64 executable from OpenAI's GitHub release on request.
-The archive digest comes from the release asset. The executable digest was checked with its Sigstore bundle against OpenAI's tagged rust-release.yml workflow.
+The Chatbot page installs OpenAI's current release on request, read from OpenAI's own release host (releases.openai.com), for the person who asked, where OpenAI's own installer puts it, so that Codex CLI updates itself there.
+Each time, the package archive is checked against the Sigstore bundle OpenAI's tagged rust-release.yml workflow signed for it and against the release's SHA-256 list.
+Nothing of Codex CLI is pinned or carried in this package.
+
+[Claude Code](https://code.claude.com/docs/en/setup) by Anthropic, under Anthropic's own terms (© Anthropic PBC, all rights reserved).
+The Chatbot page installs Anthropic's current release on request, for the person who asked: the release's manifest.json is checked against Anthropic's OpenPGP signature (the key whose fingerprint Anthropic's setup page names), the program against the manifest, and the verified program places itself with its own `claude install`, as Anthropic's installer has it do.
+Nothing of Claude Code is pinned or carried in this package, and nothing in it accepts Anthropic's terms or touches a sign-in.

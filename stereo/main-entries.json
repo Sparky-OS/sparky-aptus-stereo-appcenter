@@ -124,31 +124,48 @@
     "section": "main",
     "page": "accessories-chatbot.html",
     "key": "accbot",
-    "kind": "tree",
-    "version": "0.177.4",
-    "size": 120137798,
-    "url": "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-unknown-linux-musl.tar.gz",
-    "source_page": "https://github.com/openai/codex/releases/tag/rust-v0.177.4",
+    "kind": "maker",
+    "maker": "codex",
     "author": "OpenAI",
-    "manifest": "codex-0.177.4.json",
-    "manifest_sha256": "b96a671db5666096af605727b5a2e46ddbd35186813ea73ad90ba01eaeac8647",
-    "prefix": "/opt/codex",
-    "exec": "codex",
-    "launcher": {
-      "/usr/bin/codex": "codex"
-    },
+    "command": "codex",
+    "place": "~/.codex/packages/standalone, ~/.local/bin/codex",
+    "source_page": "https://github.com/openai/codex/releases",
     "tools": [
-      "bubblewrap"
+      "cosign"
     ],
-    "commands": [
-      "bwrap"
-    ],
-    "min_glibc": "2.28",
     "licence": {
       "name": "Apache-2.0",
       "holder": "OpenAI"
     },
     "note": "codex_note",
+    "update_note": "codex_update",
+    "verify_note": "codex_verify",
     "removal_note": "codex_keep"
+  },
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "section": "main",
+    "page": "accessories-chatbot.html",
+    "key": "accbot",
+    "kind": "maker",
+    "maker": "claude",
+    "author": "Anthropic",
+    "command": "claude",
+    "place": "~/.local/share/claude/versions, ~/.local/bin/claude",
+    "source_page": "https://code.claude.com/docs/en/setup",
+    "signer": "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE",
+    "tools": [
+      "gpgv"
+    ],
+    "licence": {
+      "name": "Anthropic",
+      "holder": "Anthropic",
+      "note": "claude_code_licence"
+    },
+    "note": "claude_code_note",
+    "update_note": "claude_code_update",
+    "verify_note": "claude_code_verify",
+    "removal_note": "claude_code_keep"
   }
 ]

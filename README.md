@@ -8,8 +8,6 @@ from sparkylinux/sparky-aptus-appcenter
 (https://github.com/sparkylinux/sparky-aptus-appcenter). It adds the edition's
 entries to the application catalogue.
 
-At round preparation, in a separate container with only this source checkout, Python 3.11+, curl, CA certificates and Cosign with trusted Sigstore roots and legacy bundle support, run `python3 -IB maintainer/refresh_codex.py latest` (or a tag such as `rust-v0.177.4`). Review the catalogue and manifest diff before the offline package build. Run the fixture tests offline with `python3 -IB -m unittest discover -s maintainer -v`.
-
 Where it comes from:
 
 - Sparky APTus AppCenter (https://github.com/sparkylinux/sparky-aptus-appcenter)

@@ -71,10 +71,21 @@ class Transactions(unittest.TestCase):
         self.assertEqual(row['launcher'], {'/usr/bin/codex': 'codex'})
         for code in ('en', 'pl', 'pt_BR', 'fr', 'de', 'es', 'ja', 'ko', 'zh_CN', 'zh_TW'):
             words = json.loads((SOURCE / 'lang' / (code + '.json')).read_text())
-            for term in ('OpenAI', 'Apache-2.0', 'codex'):
+            for term in ('OpenAI', 'Apache-2.0', 'codex', 'AppCenter', words['reinstall']):
                 self.assertIn(term, words[row['note']])
             self.assertIn('Codex CLI', words[row['removal_note']])
             self.assertIn('gone.tgz', words['archive_gone'].format(host='example.org', file='gone.tgz'))
+
+    def test_removal_confirmation_only_follows_success(self):
+        import mainpages
+        row = catalogue.entry('codex')
+        with patch.dict(os.environ, YAD_PID='1'), patch.object(mainpages, 'replace_window') as reopen, \
+                patch.object(mainpages, 'problem_records', return_value=[{'key': 'codex'}]), \
+                patch.object(mainpages.subprocess, 'run') as run:
+            for operation, status, expected in [('remove', 1, False), ('remove', 0, True), ('install', 0, False)]:
+                run.return_value.returncode = status
+                mainpages.handle(row, operation)
+                self.assertEqual('--removed' in reopen.call_args.args[0], expected)
 
     def test_exact_routes_only(self):
         for row in catalogue.entries():

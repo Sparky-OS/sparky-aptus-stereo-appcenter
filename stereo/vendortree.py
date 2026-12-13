@@ -270,6 +270,13 @@ def desktop_file(row):
     return '\n'.join(lines) + '\n'
 
 
+def removal_message(row, text):
+    message = text['tree_removed'].format(name=row['name'])
+    if 'removal_note' in row:
+        message += ' ' + text[row['removal_note']]
+    return message
+
+
 def change(row, operation, ensure_tools=None, say=print):
     text = messages()
     base = prefix(row)
@@ -288,7 +295,7 @@ def change(row, operation, ensure_tools=None, say=print):
                 link.unlink()
         if base.exists():
             shutil.rmtree(base)
-        say(text[row.get('removal_note', 'tree_removed')].format(name=row['name']))
+        say(removal_message(row, text))
         return
     minimum = row.get('min_glibc', '2.39')
     if platform.machine() != 'x86_64':

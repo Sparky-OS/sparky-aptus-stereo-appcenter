@@ -49,7 +49,7 @@ def apt_state(row):
     return json.loads(result.stdout)
 
 
-def render(row):
+def render(row, removed=False):
     text, main, e = messages(), BASE / 'main', html.escape
     if row.get('model_profile') or row['id'] == 'spirula-studio':
         from packagepages import render as native_render
@@ -95,7 +95,10 @@ def render(row):
     buttons = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
     if selected:
         buttons += f' <a class="buttonmenu" href="aptus://debrein_{row["id"]}">{e(text["reinstall"])}</a>'
-    removal = f'<p>{e(text[row["removal_note"]])}</p>' if 'removal_note' in row else ''
+    removal = ''
+    if 'removal_note' in row:
+        note = vendortree.removal_message(row, text) if removed and not selected else text[row['removal_note']]
+        removal = f'<p>{e(note)}</p>'
     return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['id'] + '_note'])}</p>{removal}
 <p>{e(row.get('author', 'Dionatan Simioni'))} · {e(row['version'])}</p>
 <p>{e(text['download_size'])}: {row['size']:,} B</p>{facts}{needs}
@@ -115,20 +118,22 @@ def in_page(row, text, main, e, card):
 
 
 def handle(row, operation):
+    removed = False
     if operation:
         command = [str(BASE / 'actions/entry'), row['id'], operation]
         if os.geteuid() != 0:
             command.insert(0, '/usr/bin/pkexec')
         result = subprocess.run(command, capture_output=True, text=True)
+        removed = operation == 'remove' and not result.returncode and 'removal_note' in row
         if result.returncode:
             records = problem_records()
             if not any(record.get('key') == row['id'] for record in records):
                 raise RuntimeError(result.stderr.strip() or result.stdout.strip() or
                                    str(subprocess.CalledProcessError(result.returncode, command)))
     if os.environ.get('YAD_PID', '').isdigit():
-        replace_window([str(BASE / 'main-entry'), row['id']])
+        replace_window([str(BASE / 'main-entry'), row['id']] + (['--removed'] if removed else []))
         return
-    show(row)
+    show(row, removed)
 
 
 def replace_window(command):
@@ -140,10 +145,10 @@ def replace_window(command):
         os.kill(int(os.environ['YAD_PID']), signal.SIGUSR1)
 
 
-def show(row):
+def show(row, removed=False):
     with tempfile.TemporaryDirectory(prefix='aptus-main-entry-') as directory:
         page = Path(directory) / 'index.html'
-        page.write_text(render(row))
+        page.write_text(render(row, removed))
         code = {'pt_BR': 'pt'}.get(language(), language())
         if not (BASE / 'main/lang/main' / (code + '.js')).exists():
             code = 'en'

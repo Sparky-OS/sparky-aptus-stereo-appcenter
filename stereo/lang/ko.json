@@ -96,7 +96,7 @@
   "download_transfer": "다운로드에 실패했습니다. 나중에 다시 시도하세요.",
   "download_checksum": "크기 또는 SHA-256이 달라 파일을 거부했습니다. Stereo APTus에서 업데이트를 확인하세요.",
   "download_save": "파일을 저장할 수 없습니다. 여유 공간과 권한을 확인하고 다시 시도하세요.",
-  "codex_note": "OpenAI의 Codex CLI는 터미널에서 코드 작성과 검토를 도와줍니다(Apache-2.0). 본인의 OpenAI 계정이 필요합니다. codex를 실행하여 로그인하세요.",
-  "codex_keep": "Codex CLI를 삭제해도 설정과 로그인 정보는 유지됩니다.",
+  "codex_note": "OpenAI의 Codex CLI는 터미널에서 코드 작성과 검토를 도와줍니다(Apache-2.0). 본인의 OpenAI 계정이 필요합니다. codex를 실행하여 로그인하세요. AppCenter 업데이트로 새 버전이 제공되고 사용자가 ‘다시 설치’를 선택할 때까지 이 사본은 표시된 버전으로 유지됩니다.",
+  "codex_keep": "Codex CLI를 삭제해도 로그인 정보는 유지됩니다.",
   "archive_gone": "{host}에서 이 주소로 {file} 파일을 더 이상 제공하지 않습니다. AppCenter 업데이트를 확인하세요. 아무것도 설치되지 않았습니다."
 }

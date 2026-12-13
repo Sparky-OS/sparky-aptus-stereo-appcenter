@@ -96,7 +96,7 @@
   "download_transfer": "下載失敗。請稍後再試。",
   "download_checksum": "檔案大小或 SHA-256 不符，已拒絕該檔案。請在 Stereo APTus 檢查更新。",
   "download_save": "無法儲存檔案。請檢查可用空間與權限後重試。",
-  "codex_note": "OpenAI 的 Codex CLI 可協助您在終端機中撰寫及審查程式碼（Apache-2.0）。您需要自己的 OpenAI 帳戶。請執行 codex 登入。",
-  "codex_keep": "移除 Codex CLI 會保留您的設定和登入資訊。",
+  "codex_note": "OpenAI 的 Codex CLI 可協助您在終端機中撰寫及審查程式碼（Apache-2.0）。您需要自己的 OpenAI 帳戶。請執行 codex 登入。 此副本會維持在顯示的版本，直到 AppCenter 更新提供新版本且您選擇「重新安裝」。",
+  "codex_keep": "移除 Codex CLI 會保留您的登入資訊。",
   "archive_gone": "{host} 已不再透過此位址提供 {file}。請檢查 AppCenter 更新。未安裝任何項目。"
 }

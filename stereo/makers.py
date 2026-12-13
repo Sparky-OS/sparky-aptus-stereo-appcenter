@@ -466,7 +466,12 @@ class Claude(Maker):
                                  str(folder / 'manifest.json.sig'), str(folder / 'manifest.json')],
                                 capture_output=True, text=True, errors='replace')
         valid = [line.split() for line in result.stdout.splitlines() if line.startswith('[GNUPG:] VALIDSIG ')]
-        if result.returncode or not valid or any(fields[-1] != self.row['signer'] for fields in valid):
+        others = sorted({fields[-1] for fields in valid} - {self.row['signer']})
+        if others:
+            # a good signature, but by another key than the one the maker's page names
+            raise Refused(say('maker_unverified', name=self.name,
+                              what=f'OpenPGP: signed by {others[0]}, not {self.row["signer"]}'))
+        if result.returncode or not valid:
             lines = [line for line in result.stderr.splitlines() if line.strip()]
             raise Refused(say('maker_unverified', name=self.name,
                               what='OpenPGP: ' + (lines[-1][:240] if lines else f'gpgv exit {result.returncode}')))

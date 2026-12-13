@@ -324,6 +324,8 @@ class ClaudeWay(Home):
             with self.assertRaises(makers.Refused) as caught:
                 self.install(files, signer, free)
             self.assertRegex(str(caught.exception), r'^Claude Code(:| needs)')
+            if signer != SIGNER:
+                self.assertIn(f'OpenPGP: signed by {signer}, not {SIGNER}', str(caught.exception))
             self.assertFalse((self.home / '.local/bin/claude').exists())
             self.assertFalse((self.home / '.local/share/claude').exists())
 

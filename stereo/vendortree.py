@@ -57,7 +57,7 @@ def listing(row):
     archive = found.get('archive')
     if archive is not None and not (isinstance(archive, dict) and RELATIVE.fullmatch(archive.get('file', '')) and '/' not in archive['file']
                                     and HEX.fullmatch(archive.get('sha256', '')) and isinstance(archive.get('size'), int)
-                                    and NAME.fullmatch(archive.get('root', '')) and 'dest' not in row.get('licence', {})):
+                                    and re.fullmatch(r'[a-z0-9][a-z0-9_-]*', archive.get('root', '')) and 'dest' not in row.get('licence', {})):
         raise Damaged(messages()['tree_manifest_failed'].format(name=row['name']))
     seen = set()
     for each in found['files']:

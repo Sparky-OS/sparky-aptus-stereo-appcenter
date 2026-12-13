@@ -532,6 +532,23 @@
     "note": "spirula_note"
   },
   {
+    "id": "spirula-sarraz",
+    "name": "Spirula Studio · La Sarraz",
+    "note": "spirula_example_note",
+    "section": "media",
+    "kind": "download",
+    "page": "graphics-editors.html",
+    "version": "3421ab99",
+    "author": "mini99",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "size": 230640675,
+    "url": "https://huggingface.co/datasets/mini99/Gaussian-Splat/resolve/3421ab991d9635a6e0003a52c3cfebdc070ee2ef/la-sarraz.ply",
+    "sha256": "451f1f949ee920c8faa2fc674afd512b3d13163bd6579903b44253cac95161ae",
+    "filename": "la-sarraz.ply",
+    "documentation": "https://huggingface.co/datasets/mini99/Gaussian-Splat/blob/3421ab991d9635a6e0003a52c3cfebdc070ee2ef/README.md"
+  },
+  {
     "id": "fluidr3-gm",
     "name": "FluidR3 GM",
     "section": "tools",

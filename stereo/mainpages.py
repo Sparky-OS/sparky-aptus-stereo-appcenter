@@ -10,7 +10,7 @@ import re
 import subprocess
 import tempfile
 from common import BASE, PACKAGE, messages, language, install_downloads, problem_records
-from catalogue import main_entries, entry
+from catalogue import main_entries, entry, credited_download, download_details
 import appimage
 import tools
 import vendortree
@@ -28,7 +28,7 @@ def request(uri):
     if match:
         try:row=entry(match[2])
         except StopIteration:return None
-        if row.get('model_profile') or row['id']=='spirula-studio':
+        if row.get('model_profile') or row['id'] == 'spirula-studio' or credited_download(row):
             return row,dict(graedi=None,debinst='install',debrein='reinstall',debremo='remove')[match[1]]
     return None
 
@@ -59,7 +59,11 @@ def render(row):
     if row['kind'] == 'store':
         return render_store(row, text, main, e)
     # a maker's tree (Betterbird's archive, ORDER 70) is installed when every pinned file is in place, as on the stereo pages
-    selected = vendortree.installed(row) if row['kind'] == 'tree' else appimage.installed(row)
+    download = credited_download(row)
+    if download:
+        selected = apt_state(row)['installed']
+    else:
+        selected = vendortree.installed(row) if row['kind'] == 'tree' else appimage.installed(row)
     errors = problem_text(PACKAGE, row['id'])
     reader = install_downloads()
     import apt_pkg
@@ -81,6 +85,12 @@ def render(row):
     lines = ''.join('<p>' + e(line) + '</p>' for line in notice['text'][:-1]) if notice['announce'] else ''
     # the pin said before the download: the maker's archive, its checksum, the unpacked size, the licence
     facts = '<p>' + e(vendortree.facts(row)) + '</p>' if row['kind'] == 'tree' and not selected else ''
+    if download:
+        note = f'<p>{e(text[row["note"]])}</p>' if row.get('note') else ''
+        operation, label = ('debremo', 'remove') if selected else ('debinst', 'download')
+        button = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
+        return in_page(row, text, main, e, f'<p><b>{e(row["name"])}</b></p>' + download_details(row, text) + note + needs
+                       + f'<p>{e(errors)}</p>' + ('' if selected else lines) + f'<p>{button}</p>')
     operation, label = ('debremo', 'remove') if selected else ('debinst', 'install')
     buttons = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
     if selected:

@@ -90,5 +90,10 @@
   "betterbird_comment": "メールの読み書き、カレンダー、連絡先",
   "stereo_werkkzeug_note": "Farbrausch の werkkzeug から生まれた、AI パートナーと作るプロシージャルテクスチャです。テクスチャを組み立てるか、選んだ画像のプロシージャをプログラムに見つけさせ、その起伏を 3D で見られます。",
   "guide": "ガイドを読む",
-  "guide_english": "ガイドを読む (英語)"
+  "guide_english": "ガイドを読む (英語)",
+  "spirula_example_note": "ダウンロード後、Spirula Studio のファイルメニューで「作例を開く」を選択してください。",
+  "download_offline": "サーバーに接続できません。インターネット接続を確認して再試行してください。",
+  "download_transfer": "ダウンロードに失敗しました。後でもう一度お試しください。",
+  "download_checksum": "サイズまたは SHA-256 が異なるため、ファイルを拒否しました。Stereo APTus で更新を確認してください。",
+  "download_save": "保存できません。空き容量と権限を確認して再試行してください。"
 }

@@ -214,6 +214,57 @@ class Transactions(unittest.TestCase):
             action.flatpak_change(catalogue.entry('slimevr'),'install')
             self.assertEqual(run.call_args.args[0],['/usr/bin/flatpak','install','--system','--noninteractive','flathub','dev.slimevr.SlimeVR'])
 
+    def test_second_credited_download(self):
+        import mainpages
+        from io import StringIO
+        payload = b'new example'
+        row = dict(id='second-example', kind='download', section='media', page='graphics-editors.html',
+                   name='Second example', version='2', filename='other.ply', url='https://example.org/other.ply',
+                   documentation='https://example.org/credit', author='A & B', licence='CC0',
+                   licence_url='https://example.org/licence', size=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+        rows = catalogue.entries() + [row]
+        with patch.object(catalogue, 'entries', return_value=rows):
+            self.assertEqual(mainpages.request('aptus://graedi_second-example'), (row, None))
+            self.assertEqual(mainpages.request('aptus://debinst_second-example'), (row, 'install'))
+            self.assertEqual(catalogue.route('aptus://stereo_entry_second-example_install')[1:], [row['id'], 'install'])
+        reader = common.install_downloads()
+        with patch.object(mainpages, 'BASE', SOURCE), patch.object(mainpages, 'problem_text', return_value=''), \
+             patch.object(mainpages, 'apt_state', return_value={'installed': False}), \
+             patch.object(reader, 'metered', return_value=('yes', 'yes')), patch.object(reader, 'declaring', return_value=({}, None)), \
+             patch.object(action, 'announce_setting', return_value='metered'), patch('sys.stdout', new_callable=StringIO) as said:
+            page = mainpages.render(row)
+            action.announce(row, None)
+            notes = action.downloads_note({}, {row['id']: False}, [row])
+        self.assertEqual(notes[row['id']]['downloads'][0]['size'], len(payload))
+        self.assertIn('A & B', said.getvalue())
+        self.assertIn('11 B', said.getvalue())
+        for fact in ('A &amp; B', 'CC0', row['documentation'], row['licence_url'], '11 B'):
+            self.assertIn(fact, page.split('aptus://debinst_second-example')[0])
+        self.assertIn('aptus://debinst_second-example', page)
+
+        def transfer(command, **kwargs):
+            self.assertIn('--max-filesize', command)
+            Path(command[command.index('--output')+1]).write_bytes(payload)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(action, 'DOWNLOADS', Path(tmp)):
+            catalogue.download_records([row], Path(tmp))
+            record = json.loads((Path(tmp) / 'second-example.json').read_text())
+            self.assertEqual(record['path'], str(catalogue.DOWNLOADS / row['filename']))
+            for field in ('author', 'licence', 'size', 'sha256'):
+                self.assertEqual(record[field], row[field])
+            with patch.object(action.subprocess, 'run', side_effect=transfer):
+                action.download(row, 'install')
+                self.assertTrue(action.installed(row))
+                for bad in (dict(row, size=12), dict(row, sha256='0'*64)):
+                    with self.assertRaisesRegex(RuntimeError, 'SHA-256'):
+                        action.download(bad, 'install')
+                    self.assertTrue(action.installed(row))
+            with patch.object(action.subprocess, 'run', side_effect=subprocess.CalledProcessError(6, 'curl')):
+                with self.assertRaisesRegex(RuntimeError, 'Cannot reach'):
+                    action.download(row, 'install')
+            action.download(row, 'remove')
+            self.assertFalse(action.installed(row))
+
     def test_checksum_refusal_and_download_removal(self):
         row=dict(catalogue.entry('slimevr-driver'))
         row['sha256']=hashlib.sha256(b'verified').hexdigest()

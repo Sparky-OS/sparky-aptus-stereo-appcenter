@@ -90,5 +90,10 @@
   "betterbird_comment": "E-Mails lesen und schreiben, mit Kalendern und Kontakten",
   "stereo_werkkzeug_note": "Prozedurale Texturen aus Farbrauschs werkkzeug, gemacht mit KI-Partnern: Bauen Sie eine Textur oder lassen Sie das Programm die Prozeduren für ein Bild Ihrer Wahl finden, und sehen Sie ihr Relief in 3D.",
   "guide": "Die Anleitung lesen",
-  "guide_english": "Die Anleitung lesen (auf Englisch)"
+  "guide_english": "Die Anleitung lesen (auf Englisch)",
+  "spirula_example_note": "Nach dem Download im Menü Datei von Spirula Studio „Beispiel öffnen“ wählen.",
+  "download_offline": "Server nicht erreichbar. Internetverbindung prüfen und erneut versuchen.",
+  "download_transfer": "Download fehlgeschlagen. Später erneut versuchen.",
+  "download_checksum": "Größe oder SHA-256 weicht ab. Datei abgelehnt. In Stereo APTus nach Aktualisierungen suchen.",
+  "download_save": "Datei kann nicht gespeichert werden. Freien Platz und Berechtigungen prüfen und erneut versuchen."
 }

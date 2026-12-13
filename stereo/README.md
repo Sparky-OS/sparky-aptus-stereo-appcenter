@@ -62,6 +62,20 @@ The page makes no request of its own: the address is text, never a link.
 To place the entry on another page, change the row's `section` (one of the five stereo sections); to put it on one of Paweł's pages, move the row to `main-entries.json` with `"section": "main"`, `page` and `key`, and add the link `aptus://KEY_ID` to his page in both trees, as PJeOffice Pro's.
 The next vendor is one row and one sentence in the ten languages.
 
+## The maker kind (`kind: maker`, 0.1.25, row 776): a tool that releases often and updates itself
+
+Daniel, 2026-12-13, on 0.1.24's pinned Codex CLI: "what's the point of a pinned version like this? never requested this. no no"; and, 2026-11-21, for a program the person chooses: "keep vibe behaviour, we don't ship it installed".
+So nothing of such a tool is in this package: no version, no size, no checksum, and no step of ours refreshes one.
+makers.py is the one mechanism; a row names its maker's way (`maker`: codex, claude), its `command`, its `tools` (the verifier) and four sentences (`note`, `update_note`, `verify_note`, `removal_note`).
+When the card opens, the person's side reads the maker's current release and the card says its version and size, read just now, with the shared metered notice.
+Install, in this order: the tools as root through tools.py; then, as the person (setpriv to the user pkexec names, never root): the release read again, a new private folder in their home, every file fetched and checked against the maker's record, the release verified against what the maker signs at that moment, the files placed where the maker's own installer places them, the tool asked its version.
+Codex CLI: the package archive of OpenAI's latest GitHub release, checked against the Sigstore bundle OpenAI's tagged `rust-release.yml` workflow signed for it (cosign) and against `codex-package_SHA256SUMS`; placed in `~/.codex/packages/standalone/releases/VERSION-TARGET` with `current`, `auto-update-version` and `~/.local/bin/codex`, as https://chatgpt.com/codex/install.sh places it, because Codex recognises only that place as its own installation and updates itself there (`codex update`; a copy elsewhere answers "Could not detect the Codex installation method").
+Claude Code: Anthropic's latest release; `manifest.json` checked against Anthropic's detached OpenPGP signature (gpgv; the key is fetched from Anthropic at that moment and must have the fingerprint in the row's `signer`, the one Anthropic's setup page names), the program against the manifest, then placed by the verified program's own `claude install`, as https://claude.ai/install.sh has it do (`~/.local/share/claude/versions`, `~/.local/bin/claude`; `claude update` works there).
+The card shows the version as the tool answers it ("Installed for you · …") and Uninstall; removal takes what the maker's way placed and leaves the person's settings and sign-in (`~/.codex`, `~/.claude`, `~/.claude.json`), and says so.
+Each failure is said in the person's language and leaves nothing of the tool: no network, no release for this computer, a download that does not match what the maker signed, a verifier that cannot be installed (tools.py), no room in the home folder, a command place that holds something the maker's way did not put there, the maker's program unable to place itself, the tool not answering after its placement (it is removed again).
+The action carries the person to the engine's command as `--person UID`, so a repair from the one engine installs for the same person.
+The page link is `aptus://accbot_codex` and `aptus://accbot_claude-code` in tree 9's Accessories, Chatbot.
+
 ## Tests
 
 `python3 tests/entries.py`, `tools.py`, `displaycal.py`, `zram.py`, `pjeoffice.py` and `store.py` run with no package manager and no network; run them where python3-apt is installed (a container).

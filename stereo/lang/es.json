@@ -122,5 +122,11 @@
   "maker_failed": "{name}: {why}. No se instaló nada.",
   "maker_verified": "{name} {version}: verificado ({how}).",
   "maker_installed": "{name} está instalado para ti ({version}): {path}. Si una terminal dice que no encuentra el comando, cierra la sesión y vuelve a entrar.",
-  "maker_reported_nothing": "el programa no respondió ({why})"
+  "maker_reported_nothing": "el programa no respondió ({why})",
+  "maker_refused": "{name}: {host} rechazó la dirección de este equipo (HTTP {status}). Es un límite del servidor, no una versión que falte; inténtalo más tarde. No se instaló nada.",
+  "maker_refused_until": "{name}: {host} rechazó la dirección de este equipo (HTTP {status}) y pide volver a intentarlo después de las {when}. Es un límite del servidor, no una versión que falte. No se instaló nada.",
+  "maker_host_failed": "{name}: {host} respondió con un error propio (HTTP {status}), así que no se pudo leer la versión. Inténtalo más tarde. No se instaló nada.",
+  "maker_host_answer": "{name}: {host} respondió HTTP {status} para {what}, así que no se pudo leer la versión. No se instaló nada.",
+  "maker_untrusted": "{name}: no se pudo establecer una conexión segura con {host} (código de salida {code} de curl): este equipo no confía en el certificado presentado, o la conexión se alteró por el camino. No se descargó ni se instaló nada.",
+  "maker_no_size": "{name}: {host} no indica el tamaño de {what}, así que la descarga no se puede anunciar ni limitar. No se instaló nada."
 }

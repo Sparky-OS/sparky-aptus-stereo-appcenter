@@ -122,5 +122,11 @@
   "maker_failed": "{name} : {why}. Rien n’a été installé.",
   "maker_verified": "{name} {version} : vérifié ({how}).",
   "maker_installed": "{name} est installé pour vous ({version}) : {path}. Si un terminal indique que la commande est introuvable, déconnectez-vous puis reconnectez-vous.",
-  "maker_reported_nothing": "le programme n’a pas répondu ({why})"
+  "maker_reported_nothing": "le programme n’a pas répondu ({why})",
+  "maker_refused": "{name} : {host} a refusé l’adresse de cet ordinateur (HTTP {status}). C’est une limite du serveur, pas une version absente ; réessayez plus tard. Rien n’a été installé.",
+  "maker_refused_until": "{name} : {host} a refusé l’adresse de cet ordinateur (HTTP {status}) et demande de réessayer après {when}. C’est une limite du serveur, pas une version absente. Rien n’a été installé.",
+  "maker_host_failed": "{name} : {host} a répondu par une erreur qui lui est propre (HTTP {status}) ; la version n’a donc pas pu être lue. Réessayez plus tard. Rien n’a été installé.",
+  "maker_host_answer": "{name} : {host} a répondu HTTP {status} pour {what} ; la version n’a donc pas pu être lue. Rien n’a été installé.",
+  "maker_untrusted": "{name} : aucune connexion sécurisée n’a pu être établie avec {host} (code de sortie de curl {code}) : le certificat présenté n’est pas reconnu par cet ordinateur, ou la connexion a été modifiée en chemin. Rien n’a été téléchargé ni installé.",
+  "maker_no_size": "{name} : {host} n’indique pas la taille de {what} ; le téléchargement ne peut donc être ni annoncé ni borné. Rien n’a été installé."
 }

@@ -45,7 +45,7 @@ The install action in the Info Centre's Stereo 3D and Deep Colour page is this e
 The scene comes from the publisher on request for Harry Chen’s Spirula Studio.
 
 [Codex CLI](https://github.com/openai/codex) by OpenAI, Apache-2.0.
-The Chatbot page installs OpenAI's current release on request, for the person who asked, where OpenAI's own installer puts it, so that Codex CLI updates itself there.
+The Chatbot page installs OpenAI's current release on request, read from OpenAI's own release host (releases.openai.com), for the person who asked, where OpenAI's own installer puts it, so that Codex CLI updates itself there.
 Each time, the package archive is checked against the Sigstore bundle OpenAI's tagged rust-release.yml workflow signed for it and against the release's SHA-256 list.
 Nothing of Codex CLI is pinned or carried in this package.
 

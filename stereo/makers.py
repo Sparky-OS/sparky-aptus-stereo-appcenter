@@ -39,10 +39,13 @@ from common import BASE, messages
 
 SETPRIV = '/usr/bin/setpriv'
 PYTHON = '/usr/bin/python3'
-CURL = ['/usr/bin/curl', '--fail', '--location', '--proto', '=https', '--proto-redir', '=https', '--silent', '--show-error',
+# no --fail: the host's own answer (its HTTP status and headers) is read and said for what it is
+CURL = ['/usr/bin/curl', '--location', '--proto', '=https', '--proto-redir', '=https', '--silent', '--show-error',
         '--connect-timeout', '30']
-# curl's exit codes that mean the network or the host could not be reached (curl(1), EXIT CODES)
-OFFLINE = {5, 6, 7, 28, 35, 52, 55, 56}
+# curl's exit codes (curl(1), EXIT CODES) for a host that could not be reached, and for a secure connection that could not be
+# set up because a certificate is not trusted or the TLS handshake failed
+OFFLINE = {5, 6, 7, 28, 52, 55, 56}
+UNTRUSTED = {35, 51, 53, 54, 58, 59, 60, 64, 66, 77, 80, 82, 83, 90, 91}
 HEX64 = re.compile(r'[0-9a-f]{64}')
 VERSION = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+')
 # what the person's own programs need from the environment; nothing of root's
@@ -143,23 +146,97 @@ def installed(row, user):
 
 # --- the person's side: network, checks, placement ---------------------------------------------------------------------------
 
-def curl(url, output, limit, name):
-    """Fetch URL into OUTPUT (bytes at most LIMIT); a failure is the sentence for what curl says happened."""
+def last_headers(path):
+    """The headers of the last answer curl wrote with --dump-header (after any redirect), names in lower case."""
     try:
-        # curl's own lines (English) are not shown: the sentence below says what failed, with curl's exit status
-        subprocess.run([*CURL, '--max-time', '1800', '--max-filesize', str(limit), '--output', str(output), url], check=True,
-                       capture_output=True)
-    except subprocess.CalledProcessError as error:
-        host = url.split('/')[2]
-        if error.returncode in OFFLINE:
-            raise Refused(say('maker_offline', name=name, host=host, code=error.returncode))
-        if error.returncode == 22:
-            raise Refused(say('maker_missing', name=name, host=host, what=url.rsplit('/', 1)[-1]))
-        if error.returncode == 23:
-            raise Refused(say('maker_space_write', name=name, path=str(Path(output).parent)))
-        if error.returncode == 63:
-            raise Refused(say('maker_unverified', name=name, what=url.rsplit('/', 1)[-1] + ': size'))
-        raise Refused(say('maker_offline', name=name, host=host, code=error.returncode))
+        text = Path(path).read_text(errors='replace')
+    except OSError:
+        return {}
+    blocks = [block for block in text.replace('\r\n', '\n').split('\n\n') if block.startswith('HTTP/')]
+    headers = {}
+    for line in (blocks[-1].split('\n')[1:] if blocks else []):
+        key, sep, value = line.partition(':')
+        if sep:
+            headers[key.strip().lower()] = value.strip()
+    return headers
+
+
+def wait_until(headers, now=None):
+    """The time a refusing host names for trying again, as HH:MM UTC, or None: Retry-After (seconds, or an HTTP date;
+    RFC 9110, section 10.2.3), else a rate limit's reset (x-ratelimit-reset: seconds since 1970, as GitHub sends it;
+    ratelimit-reset: seconds from now)."""
+    import email.utils
+    import time
+    now = time.time() if now is None else now
+    when = None
+    value = headers.get('retry-after', '')
+    if value.isdigit():
+        when = now + int(value)
+    elif value:
+        try:
+            when = email.utils.parsedate_to_datetime(value).timestamp()
+        except (TypeError, ValueError):
+            when = None
+    if when is None and headers.get('x-ratelimit-reset', '').isdigit():
+        when = int(headers['x-ratelimit-reset'])
+    if when is None and headers.get('ratelimit-reset', '').isdigit():
+        when = now + int(headers['ratelimit-reset'])
+    return time_text(max(when, now)) if when is not None else None
+
+
+def time_text(epoch):
+    """A moment as the sentences say it, the same in every language: 21:44 UTC."""
+    import time
+    return time.strftime('%H:%M UTC', time.gmtime(epoch))
+
+
+def answered(url, name, status, headers):
+    """The sentence for a host's answer that is not success, each for what it is: no such file, this address refused or
+    limited (with the time to try again when the host names one), the host failing, or any other answer by its number."""
+    host, what = url.split('/')[2], url.rsplit('/', 1)[-1]
+    if status in (404, 410):
+        return say('maker_missing', name=name, host=host, what=what)
+    if status in (403, 429):
+        when = wait_until(headers)
+        if when:
+            return say('maker_refused_until', name=name, host=host, status=status, when=when)
+        return say('maker_refused', name=name, host=host, status=status)
+    if status >= 500:
+        return say('maker_host_failed', name=name, host=host, status=status)
+    return say('maker_host_answer', name=name, host=host, status=status, what=what)
+
+
+def curl(url, output, limit, name, head=False):
+    """Fetch URL into OUTPUT (bytes at most LIMIT), or with HEAD only its headers; returns the answer's headers. A failure is
+    the sentence for what happened: curl's exit status when no answer came, otherwise the host's own HTTP answer."""
+    host = url.split('/')[2]
+    with tempfile.TemporaryDirectory(prefix='sparky-aptus-answer-') as directory:
+        dump = Path(directory) / 'headers'
+        argv = [*CURL, '--max-time', '1800', '--dump-header', str(dump), '--write-out', '%{http_code}']
+        argv += ['--head', '--output', os.devnull] if head else ['--max-filesize', str(limit), '--output', str(output)]
+        # curl's own lines (English) are not shown: the sentence says what failed, with curl's exit status or the HTTP answer
+        result = subprocess.run([*argv, url], capture_output=True, text=True, errors='replace')
+        code, headers = result.returncode, last_headers(dump)
+    status = int(result.stdout.strip()[-3:]) if result.stdout.strip()[-3:].isdigit() else 0
+    if code in UNTRUSTED:
+        raise Refused(say('maker_untrusted', name=name, host=host, code=code))
+    if code == 23:
+        raise Refused(say('maker_space_write', name=name, path=str(Path(output).parent)))
+    if code == 63:
+        raise Refused(say('maker_unverified', name=name, what=url.rsplit('/', 1)[-1] + ': size'))
+    if status and not 200 <= status < 300:
+        raise Refused(answered(url, name, status, headers))
+    if code or not status:
+        raise Refused(say('maker_offline', name=name, host=host, code=code))
+    return headers
+
+
+def length(url, name):
+    """The size the host gives for URL now (a HEAD's Content-Length): said before the download and enforced as its bound."""
+    value = curl(url, None, None, name, head=True).get('content-length', '')
+    if not value.isdigit() or int(value) <= 0:
+        raise Refused(say('maker_no_size', name=name, host=url.split('/')[2], what=url.rsplit('/', 1)[-1]))
+    return int(value)
 
 
 def read(url, limit, name):
@@ -225,14 +302,15 @@ class Maker:
 
 
 class Codex(Maker):
-    """OpenAI's standalone installer (https://chatgpt.com/codex/install.sh), read on 2026-12-13: the package archive of the latest
-    release goes to ~/.codex/packages/standalone/releases/VERSION-TARGET, "current" points at it, ~/.local/bin/codex points at
+    """OpenAI's standalone installer (https://chatgpt.com/codex/install.sh), read on 2026-12-13: it reads the latest release from
+    OpenAI's own release host (releases.openai.com/codex/channels/latest; GitHub's API only when that host is unavailable, which
+    this entry does not do: a code host's API limits an address without a sign-in to 60 requests an hour); the package archive goes to ~/.codex/packages/standalone/releases/VERSION-TARGET, "current" points at it, ~/.local/bin/codex points at
     current/bin/codex, and auto-update-version names the release. Codex recognises that place as its standalone installation and
     updates itself there (codex update runs the installer again); a copy anywhere else is "Other" and cannot update itself.
     Verified here: the archive against the Sigstore bundle OpenAI's release workflow signed for it (identity and issuer below), and
     its SHA-256 against the release record and the release's own codex-package_SHA256SUMS."""
-    API = 'https://api.github.com/repos/openai/codex/releases/latest'
-    DOWNLOAD = 'https://github.com/openai/codex/releases/download/rust-v{version}/{file}'
+    CHANNEL = 'https://releases.openai.com/codex/channels/latest'
+    DOWNLOAD = 'https://releases.openai.com/codex/releases/{version}/{file}'
     IDENTITY = 'https://github.com/openai/codex/.github/workflows/rust-release.yml@refs/tags/rust-v{version}'
     ISSUER = 'https://token.actions.githubusercontent.com'
     TARGETS = {'x86_64': 'x86_64-unknown-linux-musl', 'aarch64': 'aarch64-unknown-linux-musl'}
@@ -262,11 +340,11 @@ class Codex(Maker):
     def resolve(self):
         target = self.TARGETS.get(machine() or '')
         if not target:
-            raise Refused(say('maker_missing', name=self.name, host='github.com', what=platform.machine()))
-        record = json.loads(read(self.API, 16 << 20, self.name))
+            raise Refused(say('maker_missing', name=self.name, host='releases.openai.com', what=platform.machine()))
+        record = json.loads(read(self.CHANNEL, 16 << 20, self.name))
         match = re.fullmatch(r'rust-v([0-9]+\.[0-9]+\.[0-9]+)', str(record.get('tag_name', '')))
         if not match or record.get('draft') or record.get('prerelease'):
-            raise Refused(say('maker_missing', name=self.name, host='github.com', what=str(record.get('tag_name'))))
+            raise Refused(say('maker_missing', name=self.name, host='releases.openai.com', what=str(record.get('tag_name'))))
         version = match[1]
         wanted = {f'codex-package-{target}.tar.gz', f'codex-package-{target}.tar.gz.sigstore', self.SUMS}
         files = []
@@ -275,15 +353,17 @@ class Codex(Maker):
                 continue
             algorithm, _, value = str(asset.get('digest', '')).partition(':')
             url = self.DOWNLOAD.format(version=version, file=asset['name'])
-            if algorithm != 'sha256' or not HEX64.fullmatch(value) or asset.get('browser_download_url') != url \
-                    or not isinstance(asset.get('size'), int) or asset['size'] <= 0:
+            if algorithm != 'sha256' or not HEX64.fullmatch(value) or asset.get('browser_download_url') != url:
                 raise Refused(say('maker_unverified', name=self.name, what=asset['name'] + ': record'))
-            files.append(dict(name=asset['name'], url=url, size=asset['size'], sha256=value))
+            files.append(dict(name=asset['name'], url=url, sha256=value))
         if {item['name'] for item in files} != wanted:
-            raise Refused(say('maker_missing', name=self.name, host='github.com', what=f'codex-package-{target}.tar.gz'))
+            raise Refused(say('maker_missing', name=self.name, host='releases.openai.com', what=f'codex-package-{target}.tar.gz'))
         files.sort(key=lambda item: item['name'] != f'codex-package-{target}.tar.gz')
+        # the record names no size: each file's is read from the host for that exact address, said, and the download's bound
+        for item in files:
+            item['size'] = length(item['url'], self.name)
         return dict(version=version, target=target, files=files, size=sum(item['size'] for item in files),
-                    source=files[0]['url'], host='github.com')
+                    source=files[0]['url'], host='releases.openai.com')
 
     def install(self, release):
         version, target = release['version'], release['target']

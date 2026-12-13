@@ -122,5 +122,11 @@
   "maker_failed": "{name}：{why}。未安装任何内容。",
   "maker_verified": "{name} {version}：已验证（{how}）。",
   "maker_installed": "已为您安装 {name}（{version}）：{path}。如果终端提示找不到该命令，请注销后重新登录。",
-  "maker_reported_nothing": "程序没有应答（{why}）"
+  "maker_reported_nothing": "程序没有应答（{why}）",
+  "maker_refused": "{name}：{host} 拒绝了此计算机的地址（HTTP {status}）。这是服务器的限制，并非版本缺失；请稍后重试。未安装任何内容。",
+  "maker_refused_until": "{name}：{host} 拒绝了此计算机的地址（HTTP {status}），并要求在 {when} 之后重试。这是服务器的限制，并非版本缺失。未安装任何内容。",
+  "maker_host_failed": "{name}：{host} 返回了服务器自身的错误（HTTP {status}），因此无法读取该版本。请稍后重试。未安装任何内容。",
+  "maker_host_answer": "{name}：{host} 对 {what} 返回了 HTTP {status}，因此无法读取该版本。未安装任何内容。",
+  "maker_untrusted": "{name}：无法与 {host} 建立安全连接（curl 退出码 {code}）：此计算机不信任对方出示的证书，或连接在途中被篡改。未下载或安装任何内容。",
+  "maker_no_size": "{name}：{host} 未提供 {what} 的大小，因此无法预先告知下载量，也无法限制下载。未安装任何内容。"
 }

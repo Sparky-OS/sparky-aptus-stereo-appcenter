@@ -122,5 +122,11 @@
   "maker_failed": "{name}：{why}。未安裝任何內容。",
   "maker_verified": "{name} {version}：已驗證（{how}）。",
   "maker_installed": "已為您安裝 {name}（{version}）：{path}。如果終端機提示找不到該命令，請登出後重新登入。",
-  "maker_reported_nothing": "程式沒有回應（{why}）"
+  "maker_reported_nothing": "程式沒有回應（{why}）",
+  "maker_refused": "{name}：{host} 拒絕了此電腦的位址（HTTP {status}）。這是伺服器的限制，並非版本缺失；請稍後重試。未安裝任何內容。",
+  "maker_refused_until": "{name}：{host} 拒絕了此電腦的位址（HTTP {status}），並要求在 {when} 之後重試。這是伺服器的限制，並非版本缺失。未安裝任何內容。",
+  "maker_host_failed": "{name}：{host} 回傳了伺服器自身的錯誤（HTTP {status}），因此無法讀取該版本。請稍後重試。未安裝任何內容。",
+  "maker_host_answer": "{name}：{host} 對 {what} 回傳了 HTTP {status}，因此無法讀取該版本。未安裝任何內容。",
+  "maker_untrusted": "{name}：無法與 {host} 建立安全連線（curl 結束代碼 {code}）：此電腦不信任對方出示的憑證，或連線在途中被竄改。未下載或安裝任何內容。",
+  "maker_no_size": "{name}：{host} 未提供 {what} 的大小，因此無法預先告知下載量，也無法限制下載。未安裝任何內容。"
 }

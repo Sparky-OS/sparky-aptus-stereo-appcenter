@@ -122,5 +122,11 @@
   "maker_failed": "{name}: {why}. Nothing was installed.",
   "maker_verified": "{name} {version}: verified ({how}).",
   "maker_installed": "{name} is installed for you ({version}): {path}. If a terminal says the command is not found, log out and in again.",
-  "maker_reported_nothing": "the program did not answer ({why})"
+  "maker_reported_nothing": "the program did not answer ({why})",
+  "maker_refused": "{name}: {host} refused this computer’s address (HTTP {status}). That is the host’s limit, not a missing release; try again later. Nothing was installed.",
+  "maker_refused_until": "{name}: {host} refused this computer’s address (HTTP {status}) and asks to try again after {when}. That is the host’s limit, not a missing release. Nothing was installed.",
+  "maker_host_failed": "{name}: {host} answered with an error of its own (HTTP {status}), so the release could not be read. Try again later. Nothing was installed.",
+  "maker_host_answer": "{name}: {host} answered HTTP {status} for {what}, so the release could not be read. Nothing was installed.",
+  "maker_untrusted": "{name}: a secure connection to {host} could not be set up (curl exit {code}): the certificate it showed is not one this computer trusts, or the connection was changed on its way. Nothing was downloaded or installed.",
+  "maker_no_size": "{name}: {host} does not say the size of {what}, so the download can be neither announced nor bounded. Nothing was installed."
 }

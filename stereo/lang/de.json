@@ -122,5 +122,11 @@
   "maker_failed": "{name}: {why}. Es wurde nichts installiert.",
   "maker_verified": "{name} {version}: geprüft ({how}).",
   "maker_installed": "{name} ist für Sie installiert ({version}): {path}. Wenn ein Terminal meldet, dass der Befehl nicht gefunden wird, melden Sie sich ab und wieder an.",
-  "maker_reported_nothing": "das Programm hat nicht geantwortet ({why})"
+  "maker_reported_nothing": "das Programm hat nicht geantwortet ({why})",
+  "maker_refused": "{name}: {host} hat die Adresse dieses Computers abgewiesen (HTTP {status}). Das ist eine Grenze des Servers, keine fehlende Version; versuchen Sie es später erneut. Es wurde nichts installiert.",
+  "maker_refused_until": "{name}: {host} hat die Adresse dieses Computers abgewiesen (HTTP {status}) und bittet, es nach {when} erneut zu versuchen. Das ist eine Grenze des Servers, keine fehlende Version. Es wurde nichts installiert.",
+  "maker_host_failed": "{name}: {host} hat mit einem eigenen Fehler geantwortet (HTTP {status}), daher konnte die Version nicht gelesen werden. Versuchen Sie es später erneut. Es wurde nichts installiert.",
+  "maker_host_answer": "{name}: {host} hat für {what} mit HTTP {status} geantwortet, daher konnte die Version nicht gelesen werden. Es wurde nichts installiert.",
+  "maker_untrusted": "{name}: Zu {host} konnte keine sichere Verbindung aufgebaut werden (curl-Exit-Code {code}): Dieser Computer vertraut dem gezeigten Zertifikat nicht, oder die Verbindung wurde unterwegs verändert. Es wurde nichts heruntergeladen oder installiert.",
+  "maker_no_size": "{name}: {host} nennt die Größe von {what} nicht, daher kann der Download weder angekündigt noch begrenzt werden. Es wurde nichts installiert."
 }

@@ -122,5 +122,11 @@
   "maker_failed": "{name}: {why}. Nic nie zainstalowano.",
   "maker_verified": "{name} {version}: zweryfikowano ({how}).",
   "maker_installed": "{name} jest zainstalowany dla Ciebie ({version}): {path}. Jeśli terminal zgłasza, że nie znaleziono polecenia, wyloguj się i zaloguj ponownie.",
-  "maker_reported_nothing": "program nie odpowiedział ({why})"
+  "maker_reported_nothing": "program nie odpowiedział ({why})",
+  "maker_refused": "{name}: {host} odmówił obsługi adresu tego komputera (HTTP {status}). To limit serwera, a nie brak wydania; spróbuj ponownie później. Nic nie zainstalowano.",
+  "maker_refused_until": "{name}: {host} odmówił obsługi adresu tego komputera (HTTP {status}) i prosi o ponowną próbę po {when}. To limit serwera, a nie brak wydania. Nic nie zainstalowano.",
+  "maker_host_failed": "{name}: {host} odpowiedział własnym błędem (HTTP {status}), więc nie udało się odczytać wydania. Spróbuj ponownie później. Nic nie zainstalowano.",
+  "maker_host_answer": "{name}: {host} odpowiedział HTTP {status} dla {what}, więc nie udało się odczytać wydania. Nic nie zainstalowano.",
+  "maker_untrusted": "{name}: nie udało się nawiązać bezpiecznego połączenia z {host} (kod wyjścia curl {code}): przedstawiony certyfikat nie jest zaufany na tym komputerze albo połączenie zostało zmienione po drodze. Nic nie pobrano ani nie zainstalowano.",
+  "maker_no_size": "{name}: {host} nie podaje rozmiaru {what}, więc pobierania nie można ani zapowiedzieć, ani ograniczyć. Nic nie zainstalowano."
 }

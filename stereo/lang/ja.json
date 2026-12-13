@@ -122,5 +122,11 @@
   "maker_failed": "{name}: {why}。何もインストールしていません。",
   "maker_verified": "{name} {version}: 検証済み（{how}）。",
   "maker_installed": "{name} はあなた用にインストールされました（{version}）: {path}。端末でコマンドが見つからないと表示される場合は、一度ログアウトしてから再ログインしてください。",
-  "maker_reported_nothing": "プログラムが応答しませんでした（{why}）"
+  "maker_reported_nothing": "プログラムが応答しませんでした（{why}）",
+  "maker_refused": "{name}: {host} がこのコンピューターのアドレスを拒否しました（HTTP {status}）。リリースがないのではなく、サーバー側の制限です。しばらくしてから再試行してください。何もインストールしていません。",
+  "maker_refused_until": "{name}: {host} がこのコンピューターのアドレスを拒否し（HTTP {status}）、{when} 以降に再試行するよう求めています。リリースがないのではなく、サーバー側の制限です。何もインストールしていません。",
+  "maker_host_failed": "{name}: {host} がサーバー自身のエラーで応答したため（HTTP {status}）、リリースを読み取れませんでした。しばらくしてから再試行してください。何もインストールしていません。",
+  "maker_host_answer": "{name}: {host} が {what} に HTTP {status} で応答したため、リリースを読み取れませんでした。何もインストールしていません。",
+  "maker_untrusted": "{name}: {host} への安全な接続を確立できませんでした（curl の終了コード {code}）。提示された証明書をこのコンピューターが信頼していないか、途中で接続が改変されました。何もダウンロード・インストールしていません。",
+  "maker_no_size": "{name}: {host} が {what} のサイズを示さないため、ダウンロードを事前に告知することも上限を設けることもできません。何もインストールしていません。"
 }

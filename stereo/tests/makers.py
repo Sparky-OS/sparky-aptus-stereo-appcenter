@@ -37,7 +37,8 @@ makers.BASE = SOURCE
 REQUIRED = ('en', 'pl', 'pt_BR', 'fr', 'de', 'es', 'ja', 'ko', 'zh_CN', 'zh_TW')
 KEYS = ('maker_how', 'maker_size', 'maker_installed_status', 'maker_no_person', 'maker_offline', 'maker_missing',
         'maker_unverified', 'maker_space', 'maker_space_write', 'maker_unpack', 'maker_not_ours', 'maker_place_failed',
-        'maker_silent', 'maker_failed', 'maker_verified', 'maker_installed', 'maker_reported_nothing')
+        'maker_silent', 'maker_failed', 'maker_verified', 'maker_installed', 'maker_reported_nothing', 'maker_refused',
+        'maker_refused_until', 'maker_host_failed', 'maker_host_answer', 'maker_untrusted', 'maker_no_size')
 TARGET = 'x86_64-unknown-linux-musl'
 VERSION = '9.8.7'
 SIGNER = catalogue.entry('claude-code')['signer']
@@ -67,38 +68,53 @@ def codex_package():
 
 
 class Host:
-    """The maker's host as fixtures: an address gives its bytes; a missing address is curl's exit 22, an offline host 6."""
+    """The maker's host as fixtures, answering as a host does: an address it has gives 200 with its bytes (or, to a HEAD, its
+    Content-Length); one it lacks 404; an address in ANSWERS gives that status and headers; an offline host is curl's exit 6.
+    Every address asked is kept in ASKED, so a test can say which hosts a card or an install reached."""
 
-    def __init__(self, files, offline=False):
-        self.files, self.offline = files, offline
+    def __init__(self, files, offline=False, answers=None, code=0):
+        self.files, self.offline, self.answers, self.code, self.asked = files, offline, answers or {}, code, []
 
     def run(self, argv, check=False, **kwargs):
         if argv[0] != '/usr/bin/curl':
             return real_run(argv, check=check, **kwargs)
-        url, output = argv[-1], argv[argv.index('--output') + 1]
-        code = 6 if self.offline else (0 if url in self.files else 22)
-        if code == 0:
-            Path(output).write_bytes(self.files[url])
-        if code and check:
-            raise subprocess.CalledProcessError(code, argv)
-        return subprocess.CompletedProcess(argv, code)
+        url = argv[-1]
+        head = '--head' in argv
+        self.asked.append(('HEAD ' if head else 'GET ') + url)
+        assert '--fail' not in argv
+        dump = argv[argv.index('--dump-header') + 1]
+        if self.offline or self.code:
+            return subprocess.CompletedProcess(argv, self.code or 6, stdout='000', stderr='curl: (6) Could not resolve host')
+        if url in self.answers:
+            status, headers = self.answers[url]
+        elif url in self.files:
+            status, headers = 200, {'content-length': str(len(self.files[url]))}
+        else:
+            status, headers = 404, {}
+        Path(dump).write_text(f'HTTP/2 {status}\r\n' + ''.join(f'{k}: {v}\r\n' for k, v in headers.items()) + '\r\n')
+        if not head:
+            Path(argv[argv.index('--output') + 1]).write_bytes(self.files.get(url, b'') if status == 200 else b'error page')
+        return subprocess.CompletedProcess(argv, 0, stdout=str(status), stderr='')
 
 
 real_run = subprocess.run
 
 
 def codex_record(package, prerelease=False, names=None):
-    base = f'https://github.com/openai/codex/releases/download/rust-v{VERSION}/'
+    base = f'https://releases.openai.com/codex/releases/{VERSION}/'
     sums = f'{sha(package)}  codex-package-{TARGET}.tar.gz\n'.encode()
     bundle = b'{"bundle": "fixture"}'
     files = {f'codex-package-{TARGET}.tar.gz': package, f'codex-package-{TARGET}.tar.gz.sigstore': bundle,
              'codex-package_SHA256SUMS': sums}
-    assets = [dict(name=name, size=len(data), digest='sha256:' + sha(data), browser_download_url=base + name)
+    # OpenAI's channel record names each asset, its digest and its address on releases.openai.com, and no size
+    assets = [dict(name=name, digest='sha256:' + sha(data), browser_download_url=base + name)
               for name, data in files.items() if names is None or name in names]
-    assets.append(dict(name='codex-x86_64-unknown-linux-musl.tar.gz', size=1, digest='sha256:' + '0' * 64,
+    assets.append(dict(name='codex-x86_64-unknown-linux-musl.tar.gz', digest='sha256:' + '0' * 64,
                        browser_download_url=base + 'codex-x86_64-unknown-linux-musl.tar.gz'))
-    record = dict(tag_name=f'rust-v{VERSION}', draft=False, prerelease=prerelease, assets=assets)
-    host = {makers.Codex.API: json.dumps(record).encode()}
+    record = dict(tag_name=f'rust-v{VERSION}', assets=assets)
+    if prerelease:
+        record['prerelease'] = True
+    host = {makers.Codex.CHANNEL: json.dumps(record).encode()}
     host.update({base + name: data for name, data in files.items()})
     return host
 
@@ -188,6 +204,11 @@ class CodexWay(Home):
         with patch.object(makers.subprocess, 'run', HOST.run):
             release = self.maker().resolve()
         self.assertEqual(release['version'], VERSION)
+        self.assertEqual(release['host'], 'releases.openai.com')
+        # one GET of OpenAI's channel record and one HEAD for each of the three files, all on OpenAI's own host
+        self.assertEqual([asked.split()[0] for asked in HOST.asked], ['GET', 'HEAD', 'HEAD', 'HEAD'])
+        self.assertTrue(all(asked.split()[1].startswith('https://releases.openai.com/codex/') for asked in HOST.asked), HOST.asked)
+        self.assertEqual(release['files'][0]['size'], len(package))
         self.assertEqual(release['files'][0]['name'], f'codex-package-{TARGET}.tar.gz')
         self.assertEqual(release['size'], sum(item['size'] for item in release['files']))
         self.assertEqual(self.maker().checked(release), release)
@@ -204,7 +225,7 @@ class CodexWay(Home):
             self.use(files, offline)
             with patch.object(makers.subprocess, 'run', HOST.run), self.assertRaises(makers.Refused) as caught:
                 self.maker().resolve()
-            first = text(key, name='Codex CLI', host='github.com', what='X', code=6).split(':')[0]
+            first = text(key, name='Codex CLI', host='releases.openai.com', what='X', code=6).split(':')[0]
             self.assertTrue(str(caught.exception).startswith(first), (key, str(caught.exception)))
 
     def install(self, files, signature=True, free=1 << 40):
@@ -231,15 +252,15 @@ class CodexWay(Home):
     def test_red_digest_signature_sums_room_and_a_foreign_command(self):
         package = codex_package()
         changed = codex_record(package)
-        url = f'https://github.com/openai/codex/releases/download/rust-v{VERSION}/codex-package-{TARGET}.tar.gz'
+        url = f'https://releases.openai.com/codex/releases/{VERSION}/codex-package-{TARGET}.tar.gz'
         changed[url] = package[:-1] + bytes([package[-1] ^ 1])
         sums = codex_record(package)
-        sums[f'https://github.com/openai/codex/releases/download/rust-v{VERSION}/codex-package_SHA256SUMS'] = b'0' * 64 + b'  other\n'
-        record = json.loads(sums[makers.Codex.API])
+        sums[f'https://releases.openai.com/codex/releases/{VERSION}/codex-package_SHA256SUMS'] = b'0' * 64 + b'  other\n'
+        record = json.loads(sums[makers.Codex.CHANNEL])
         for asset in record['assets']:
             if asset['name'] == 'codex-package_SHA256SUMS':
-                asset['digest'], asset['size'] = 'sha256:' + sha(b'0' * 64 + b'  other\n'), len(b'0' * 64 + b'  other\n')
-        sums[makers.Codex.API] = json.dumps(record).encode()
+                asset['digest'] = 'sha256:' + sha(b'0' * 64 + b'  other\n')
+        sums[makers.Codex.CHANNEL] = json.dumps(record).encode()
         unverified = text('maker_unverified', name='Codex CLI', what='X').split('(')[0]
         for files, signature, free, start in ((changed, True, 1 << 40, unverified + f'(codex-package-{TARGET}.tar.gz: SHA-256)'),
                                               (codex_record(package), False, 1 << 40, unverified + '(Sigstore: Error: none of'),
@@ -365,13 +386,43 @@ class Program(Home):
             self.assertEqual(makers.main(['makers.py', 'install', 'codex']), 2)
 
     def test_curl_failures_each_have_their_sentence(self):
-        for code, key in ((6, 'maker_offline'), (28, 'maker_offline'), (22, 'maker_missing'), (23, 'maker_space_write'), (63, 'maker_unverified')):
-            def run(argv, check=False, **kwargs):
-                raise subprocess.CalledProcessError(code, argv)
-            with patch.object(makers.subprocess, 'run', run), self.assertRaises(makers.Refused) as caught:
-                makers.curl('https://github.com/openai/codex/x.tgz', self.home / 'x.tgz', 10, 'Codex CLI')
-            expected = text(key, name='Codex CLI', host='github.com', code=code, what='x.tgz', path=str(self.home))
-            self.assertEqual(str(caught.exception).split(' ')[:2], expected.split(' ')[:2], key)
+        url = 'https://releases.openai.com/codex/x.tgz'
+        for code, key in ((6, 'maker_offline'), (28, 'maker_offline'), (60, 'maker_untrusted'), (35, 'maker_untrusted'),
+                          (23, 'maker_space_write'), (63, 'maker_unverified')):
+            with patch.object(makers.subprocess, 'run', Host({}, code=code).run), self.assertRaises(makers.Refused) as caught:
+                makers.curl(url, self.home / 'x.tgz', 10, 'Codex CLI')
+            expected = text(key, name='Codex CLI', host='releases.openai.com', code=code, what='x.tgz: size', path=str(self.home))
+            self.assertEqual(str(caught.exception), expected, key)
+
+    def test_each_host_answer_is_said_for_what_it_is(self):
+        url = 'https://releases.openai.com/codex/x.tgz'
+        fields = dict(name='Codex CLI', host='releases.openai.com', what='x.tgz')
+        reset = '1797199999'
+        cases = [(404, {}, text('maker_missing', **fields)),
+                 (410, {}, text('maker_missing', **fields)),
+                 (403, {}, text('maker_refused', status=403, **fields)),
+                 (403, {'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset},
+                  text('maker_refused_until', status=403, when=makers.time_text(int(reset)), **fields)),
+                 (429, {'retry-after': 'Sun, 13 Dec 2026 22:30:00 GMT'}, text('maker_refused_until', status=429, when='22:30 UTC', **fields)),
+                 (500, {}, text('maker_host_failed', status=500, **fields)),
+                 (503, {'retry-after': '120'}, text('maker_host_failed', status=503, **fields)),
+                 (400, {}, text('maker_host_answer', status=400, **fields))]
+        for status, headers, expected in cases:
+            host = Host({url: b'x'}, answers={url: (status, headers)})
+            with patch.object(makers.subprocess, 'run', host.run), self.assertRaises(makers.Refused) as caught:
+                makers.curl(url, self.home / 'x.tgz', 10, 'Codex CLI')
+            self.assertEqual(str(caught.exception), expected, (status, headers))
+            with patch.object(makers.subprocess, 'run', host.run), self.assertRaises(makers.Refused):
+                makers.length(url, 'Codex CLI')
+
+    def test_wait_until_reads_the_hosts_own_words(self):
+        now = 1797198000
+        self.assertEqual(makers.wait_until({'retry-after': '120'}, now), makers.time_text(now + 120))
+        self.assertEqual(makers.wait_until({'retry-after': 'Sun, 13 Dec 2026 22:30:00 GMT'}, now), '22:30 UTC')
+        self.assertEqual(makers.wait_until({'x-ratelimit-reset': str(now + 600)}, now), makers.time_text(now + 600))
+        self.assertEqual(makers.wait_until({'ratelimit-reset': '30'}, now), makers.time_text(now + 30))
+        self.assertIsNone(makers.wait_until({}, now))
+        self.assertIsNone(makers.wait_until({'retry-after': 'soon'}, now))
 
 
 class Card(unittest.TestCase):
@@ -388,9 +439,9 @@ class Card(unittest.TestCase):
             return mainpages.render(row, removed)
 
     def test_not_installed_says_the_current_size_and_offers_install(self):
-        release = dict(version='9.8.7', size=191915980, source='https://github.com/x', host='github.com')
+        release = dict(version='9.8.7', size=191915980, source='https://releases.openai.com/x', host='releases.openai.com')
         page = self.render(None, release)
-        for item in ('aptus://debinst_codex', '9.8.7', '191,915,980 B', '183.0 MiB', 'github.com', text('codex_verify'),
+        for item in ('aptus://debinst_codex', '9.8.7', '191,915,980 B', '183.0 MiB', 'releases.openai.com', text('codex_verify'),
                      text('codex_update'), text('maker_how', maker='OpenAI', place=catalogue.entry('codex')['place']), 'Apache-2.0'):
             self.assertIn(item.replace("'", '&#x27;'), page)
         self.assertNotIn('debrein_codex', page)
@@ -403,12 +454,12 @@ class Card(unittest.TestCase):
         self.assertNotIn('aptus://debinst_codex', page)
 
     def test_removed_says_removed_then_sign_in(self):
-        release = dict(version='9.8.7', size=1, source='https://github.com/x', host='github.com')
+        release = dict(version='9.8.7', size=1, source='https://releases.openai.com/x', host='releases.openai.com')
         page = self.render(None, release, removed=True)
         self.assertIn(text('tree_removed', name='Codex CLI') + ' ' + text('codex_keep'), page)
 
     def test_a_failure_the_engine_keeps_is_said_once(self):
-        sentence = text('maker_offline', name='Codex CLI', host='api.github.com', code=6)
+        sentence = text('maker_offline', name='Codex CLI', host='releases.openai.com', code=6)
         page = self.render(None, refused=makers.Refused(sentence), kept='Changing Stereo APTus failed.\n' + sentence)
         self.assertEqual(page.count(sentence), 1)
 
@@ -424,15 +475,15 @@ class Card(unittest.TestCase):
         self.assertEqual(page.count(said), 1)
 
     def test_curl_lines_stay_out_of_the_sentence(self):
-        with patch.object(makers.subprocess, 'run', side_effect=subprocess.CalledProcessError(6, ['curl'])) as run, \
-                self.assertRaises(makers.Refused) as caught:
-            makers.curl('https://api.github.com/x', '/tmp/none', 10, 'Codex CLI')
+        host = Host({}, offline=True)
+        with patch.object(makers.subprocess, 'run', wraps=host.run) as run, self.assertRaises(makers.Refused) as caught:
+            makers.curl('https://releases.openai.com/x', '/tmp/none', 10, 'Codex CLI')
         self.assertTrue(run.call_args.kwargs.get('capture_output'))
         self.assertNotIn('curl:', str(caught.exception))
 
     def test_no_network_on_the_card_is_said_and_install_stays(self):
-        page = self.render(None, refused=makers.Refused(text('maker_offline', name='Codex CLI', host='github.com', code=6)))
-        self.assertIn(text('maker_offline', name='Codex CLI', host='github.com', code=6), page)
+        page = self.render(None, refused=makers.Refused(text('maker_offline', name='Codex CLI', host='releases.openai.com', code=6)))
+        self.assertIn(text('maker_offline', name='Codex CLI', host='releases.openai.com', code=6), page)
         self.assertIn('aptus://debinst_codex', page)
 
 

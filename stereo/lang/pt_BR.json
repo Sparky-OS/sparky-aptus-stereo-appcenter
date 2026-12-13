@@ -122,5 +122,11 @@
   "maker_failed": "{name}: {why}. Nada foi instalado.",
   "maker_verified": "{name} {version}: verificado ({how}).",
   "maker_installed": "{name} está instalado para você ({version}): {path}. Se um terminal disser que o comando não foi encontrado, saia da sessão e entre de novo.",
-  "maker_reported_nothing": "o programa não respondeu ({why})"
+  "maker_reported_nothing": "o programa não respondeu ({why})",
+  "maker_refused": "{name}: {host} recusou o endereço deste computador (HTTP {status}). Isso é um limite do servidor, não falta de versão; tente novamente mais tarde. Nada foi instalado.",
+  "maker_refused_until": "{name}: {host} recusou o endereço deste computador (HTTP {status}) e pede para tentar de novo depois de {when}. Isso é um limite do servidor, não falta de versão. Nada foi instalado.",
+  "maker_host_failed": "{name}: {host} respondeu com um erro do próprio servidor (HTTP {status}), então não foi possível ler a versão. Tente novamente mais tarde. Nada foi instalado.",
+  "maker_host_answer": "{name}: {host} respondeu HTTP {status} para {what}, então não foi possível ler a versão. Nada foi instalado.",
+  "maker_untrusted": "{name}: não foi possível estabelecer uma conexão segura com {host} (código de saída {code} do curl): o certificado apresentado não é de confiança neste computador, ou a conexão foi alterada no caminho. Nada foi baixado nem instalado.",
+  "maker_no_size": "{name}: {host} não informa o tamanho de {what}, então o download não pode ser anunciado nem limitado. Nada foi instalado."
 }

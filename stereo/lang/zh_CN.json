@@ -95,5 +95,8 @@
   "download_offline": "无法连接服务器。请检查网络连接后重试。",
   "download_transfer": "下载失败。请稍后重试。",
   "download_checksum": "文件大小或 SHA-256 不符，已拒绝该文件。请在 Stereo APTus 中检查更新。",
-  "download_save": "无法保存文件。请检查可用空间和权限后重试。"
+  "download_save": "无法保存文件。请检查可用空间和权限后重试。",
+  "codex_note": "OpenAI 的 Codex CLI 可帮助您在终端中编写和审查代码（Apache-2.0）。您需要自己的 OpenAI 账户。请运行 codex 登录。 此副本会保持在所示版本，直到 AppCenter 更新提供新版本且您选择“重新安装”。",
+  "codex_keep": "移除 Codex CLI 会保留您的登录信息。",
+  "archive_gone": "{host} 已不再通过此地址提供 {file}。请检查 AppCenter 更新。未安装任何内容。"
 }

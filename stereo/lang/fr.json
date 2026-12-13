@@ -95,5 +95,8 @@
   "download_offline": "Serveur inaccessible. Vérifiez la connexion Internet et réessayez.",
   "download_transfer": "Échec du téléchargement. Réessayez plus tard.",
   "download_checksum": "La taille ou la somme SHA-256 diffère. Fichier refusé. Recherchez des mises à jour dans Stereo APTus.",
-  "download_save": "Impossible d’enregistrer le fichier. Vérifiez l’espace disponible et les droits d’écriture, puis réessayez."
+  "download_save": "Impossible d’enregistrer le fichier. Vérifiez l’espace disponible et les droits d’écriture, puis réessayez.",
+  "codex_note": "Codex CLI d’OpenAI vous aide à écrire et à relire du code dans le terminal (Apache-2.0). Vous devez avoir votre propre compte OpenAI. Lancez codex pour vous connecter. Cette copie reste à la version indiquée jusqu’à ce qu’une mise à jour d’AppCenter propose une version plus récente et que vous choisissiez Réinstaller.",
+  "codex_keep": "La suppression de Codex CLI conserve vos données de connexion.",
+  "archive_gone": "{host} ne propose plus {file} à cette adresse. Vérifiez si une mise à jour d’AppCenter est disponible. Rien n’a été installé."
 }

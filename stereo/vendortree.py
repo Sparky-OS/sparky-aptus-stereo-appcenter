@@ -57,7 +57,7 @@ def listing(row):
     archive = found.get('archive')
     if archive is not None and not (isinstance(archive, dict) and RELATIVE.fullmatch(archive.get('file', '')) and '/' not in archive['file']
                                     and HEX.fullmatch(archive.get('sha256', '')) and isinstance(archive.get('size'), int)
-                                    and NAME.fullmatch(archive.get('root', '')) and 'dest' not in row.get('licence', {})):
+                                    and re.fullmatch(r'[a-z0-9][a-z0-9_-]*', archive.get('root', '')) and 'dest' not in row.get('licence', {})):
         raise Damaged(messages()['tree_manifest_failed'].format(name=row['name']))
     seen = set()
     for each in found['files']:
@@ -106,6 +106,23 @@ def links(row):
 
 def marker_text(row):
     return '%s\n%s\n%s\n' % (row['id'], row['version'], row['manifest_sha256'])
+
+
+def other_version(row):
+    """An earlier managed command can be replaced. Only installed() verifies the current pin."""
+    base = prefix(row)
+    marker = base / '.aptus-managed'
+    if base.is_symlink() or marker.is_symlink() or not marker.is_file():
+        return None
+    parts = marker.read_text().splitlines()
+    if (len(parts) != 3 or parts[0] != row['id'] or parts[1] == row['version']
+            or not re.fullmatch(r'[0-9][0-9A-Za-z.-]*', parts[1]) or not HEX.fullmatch(parts[2])):
+        return None
+    for link, target in links(row).items():
+        if (not link.is_symlink() or os.readlink(link) != str(target) or target.is_symlink()
+                or not target.is_file() or not os.access(target, os.X_OK)):
+            return None
+    return parts[1]
 
 
 def installed(row):
@@ -199,7 +216,12 @@ def fetch_archive(row, found, work, say=print):
     archive = found['archive']
     room(row, found, work)
     path = work.parent / 'archive'
-    result = subprocess.run(CURL + ['--output', str(path), found['base'] + archive['file']])
+    result = subprocess.run(CURL + ['--write-out', '%{http_code}', '--output', str(path), found['base'] + archive['file']],
+                            stdout=subprocess.PIPE, text=True)
+    if result.returncode == 22 and result.stdout in ('404', '410'):
+        raise RuntimeError(text['archive_gone'].format(host=urlsplit(found['base']).hostname, file=archive['file']))
+    if result.returncode == 23:
+        raise RuntimeError(text['download_save'])
     if result.returncode:
         raise RuntimeError(text['download_failed'].format(name=row['name'], host=urlsplit(found['base']).hostname, code=result.returncode))
     if not path.is_file() or path.stat().st_size != archive['size'] or digest(path) != archive['sha256']:
@@ -265,6 +287,13 @@ def desktop_file(row):
     return '\n'.join(lines) + '\n'
 
 
+def removal_message(row, text):
+    message = text['tree_removed'].format(name=row['name'])
+    if 'removal_note' in row:
+        message += ' ' + text[row['removal_note']]
+    return message
+
+
 def change(row, operation, ensure_tools=None, say=print):
     text = messages()
     base = prefix(row)
@@ -283,7 +312,7 @@ def change(row, operation, ensure_tools=None, say=print):
                 link.unlink()
         if base.exists():
             shutil.rmtree(base)
-        say(text['tree_removed'].format(name=row['name']))
+        say(removal_message(row, text))
         return
     minimum = row.get('min_glibc', '2.39')
     if platform.machine() != 'x86_64':
@@ -306,6 +335,9 @@ def change(row, operation, ensure_tools=None, say=print):
         fetch(row, found, work / 'blobs', say)
         if ensure_tools:
             ensure_tools()
+        for command in row.get('commands', ()):
+            if shutil.which(command) is None:
+                raise RuntimeError(text['appimage_requirements'].format(command=command))
         new = work / 'new'
         new.mkdir(mode=0o755)
         for each in found['files']:

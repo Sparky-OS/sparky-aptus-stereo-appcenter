@@ -7,7 +7,7 @@ import subprocess
 from catalogue import entry
 import mainpages
 
-if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != '--render'):
+if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] not in ('--render', '--removed')):
     sys.exit(2)
 try:
     row=entry(sys.argv[1])
@@ -17,7 +17,10 @@ if sys.argv[2:] == ['--render']:
     print(mainpages.render(row))
 else:
     try:
-        mainpages.handle(row, None)
+        if sys.argv[2:] == ['--removed']:
+            mainpages.show(row, removed=True)
+        else:
+            mainpages.handle(row, None)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         subprocess.run(['yad', '--error', '--title=APTus AppCenter', '--text=' + str(error)])
         sys.exit(1)

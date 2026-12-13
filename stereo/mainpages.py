@@ -49,7 +49,7 @@ def apt_state(row):
     return json.loads(result.stdout)
 
 
-def render(row):
+def render(row, removed=False):
     text, main, e = messages(), BASE / 'main', html.escape
     if row.get('model_profile') or row['id'] == 'spirula-studio':
         from packagepages import render as native_render
@@ -91,14 +91,24 @@ def render(row):
         button = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
         return in_page(row, text, main, e, f'<p><b>{e(row["name"])}</b></p>' + download_details(row, text) + note + needs
                        + f'<p>{e(errors)}</p>' + ('' if selected else lines) + f'<p>{button}</p>')
+    # A refreshed pin needs the new size and tools above and the previous copy's Reinstall button.
+    previous = vendortree.other_version(row) if row['id'] == 'codex' and not selected else None
+    selected = selected or previous is not None
+    status = text['installed' if selected else 'absent']
+    if previous:
+        status += ' · ' + previous
     operation, label = ('debremo', 'remove') if selected else ('debinst', 'install')
     buttons = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
     if selected:
         buttons += f' <a class="buttonmenu" href="aptus://debrein_{row["id"]}">{e(text["reinstall"])}</a>'
-    return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['id'] + '_note'])}</p>
+    removal = ''
+    if 'removal_note' in row:
+        note = vendortree.removal_message(row, text) if removed and not selected else text[row['removal_note']]
+        removal = f'<p>{e(note)}</p>'
+    return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['id'] + '_note'])}</p>{removal}
 <p>{e(row.get('author', 'Dionatan Simioni'))} · {e(row['version'])}</p>
 <p>{e(text['download_size'])}: {row['size']:,} B</p>{facts}{needs}
-<p>{e(text['installed' if selected else 'absent'])}</p>
+<p>{e(status)}</p>
 <div style="color:#9a1818;white-space:pre-wrap">{e(errors)}</div>{lines}<p>{buttons}</p>''')
 
 
@@ -114,20 +124,22 @@ def in_page(row, text, main, e, card):
 
 
 def handle(row, operation):
+    removed = False
     if operation:
         command = [str(BASE / 'actions/entry'), row['id'], operation]
         if os.geteuid() != 0:
             command.insert(0, '/usr/bin/pkexec')
         result = subprocess.run(command, capture_output=True, text=True)
+        removed = operation == 'remove' and not result.returncode and 'removal_note' in row
         if result.returncode:
             records = problem_records()
             if not any(record.get('key') == row['id'] for record in records):
                 raise RuntimeError(result.stderr.strip() or result.stdout.strip() or
                                    str(subprocess.CalledProcessError(result.returncode, command)))
     if os.environ.get('YAD_PID', '').isdigit():
-        replace_window([str(BASE / 'main-entry'), row['id']])
+        replace_window([str(BASE / 'main-entry'), row['id']] + (['--removed'] if removed else []))
         return
-    show(row)
+    show(row, removed)
 
 
 def replace_window(command):
@@ -139,10 +151,10 @@ def replace_window(command):
         os.kill(int(os.environ['YAD_PID']), signal.SIGUSR1)
 
 
-def show(row):
+def show(row, removed=False):
     with tempfile.TemporaryDirectory(prefix='aptus-main-entry-') as directory:
         page = Path(directory) / 'index.html'
-        page.write_text(render(row))
+        page.write_text(render(row, removed))
         code = {'pt_BR': 'pt'}.get(language(), language())
         if not (BASE / 'main/lang/main' / (code + '.js')).exists():
             code = 'en'

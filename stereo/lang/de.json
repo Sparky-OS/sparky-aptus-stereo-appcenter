@@ -95,5 +95,8 @@
   "download_offline": "Server nicht erreichbar. Internetverbindung prüfen und erneut versuchen.",
   "download_transfer": "Download fehlgeschlagen. Später erneut versuchen.",
   "download_checksum": "Größe oder SHA-256 weicht ab. Datei abgelehnt. In Stereo APTus nach Aktualisierungen suchen.",
-  "download_save": "Datei kann nicht gespeichert werden. Freien Platz und Berechtigungen prüfen und erneut versuchen."
+  "download_save": "Datei kann nicht gespeichert werden. Freien Platz und Berechtigungen prüfen und erneut versuchen.",
+  "codex_note": "Codex CLI von OpenAI hilft beim Schreiben und Prüfen von Code im Terminal (Apache-2.0). Sie benötigen ein eigenes OpenAI-Konto. Starten Sie codex, um sich anzumelden. Diese Kopie bleibt auf der angezeigten Version, bis ein AppCenter-Update eine neuere Version anbietet und Sie „Neu installieren“ wählen.",
+  "codex_keep": "Beim Entfernen von Codex CLI bleiben Ihre Anmeldedaten erhalten.",
+  "archive_gone": "{host} bietet {file} unter dieser Adresse nicht mehr an. Suchen Sie nach einem Update für AppCenter. Es wurde nichts installiert."
 }

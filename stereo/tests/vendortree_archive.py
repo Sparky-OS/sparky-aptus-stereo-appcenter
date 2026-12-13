@@ -136,6 +136,18 @@ class Install(unittest.TestCase):
         self.assertFalse(Path(next(iter(row['launcher']))).is_symlink())
         self.assertTrue((self.directory / 'opt' / 'other').is_dir())
 
+    def test_remove_says_what_was_removed_before_the_entry_note(self):
+        row, served = fixture(self.directory)
+        text = common.messages()
+        for extra in (False, True):
+            self.run_change(row, served)
+            expected = text['tree_removed'].format(name=row['name'])
+            if extra:
+                row['removal_note'] = 'codex_keep'
+                expected += ' ' + text['codex_keep']
+            self.run_change(row, served, 'remove')
+            self.assertEqual(self.said[-1], expected)
+
     def test_red_the_archive_with_one_byte_changed_is_refused_and_nothing_is_installed(self):
         row, served = fixture(self.directory)
         data = bytearray(served[BASE + FILE])
@@ -150,6 +162,14 @@ class Install(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, r'www\.example\.org.*curl exit 6'):
             self.run_change(row, served, code=6)
         self.assertNothingInstalled(row)
+
+    def test_gone_and_server_error_are_different(self):
+        row, served = fixture(self.directory)
+        for status, reason in [('404', 'no longer offers'), ('410', 'no longer offers'), ('500', 'curl exit 22')]:
+            result = subprocess.CompletedProcess([], 22, stdout=status)
+            with patch.object(vendortree.subprocess, 'run', return_value=result), self.assertRaisesRegex(RuntimeError, reason):
+                vendortree.change(row, 'install', say=self.said.append)
+            self.assertNothingInstalled(row)
 
     def test_red_no_room_is_said_before_anything_is_downloaded(self):
         row, served = fixture(self.directory)

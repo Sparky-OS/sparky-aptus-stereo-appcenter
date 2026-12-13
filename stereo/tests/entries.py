@@ -48,12 +48,68 @@ class Transactions(unittest.TestCase):
             action.apt_change(row, 'install')
             self.assertEqual(run.call_args.args[1][-3:], ['install', 'vibe=3.3.5-1+lc1', 'sparky-stereo-vibe'])
         for name in ('aptus-app', 'aptus-package-install', 'aptus-package-reinstall', 'aptus-package-remove'):
-            self.assertIn('vinci|kamlynk|vibe|betterbird)', (SOURCE / 'main/bin' / name).read_text())
+            self.assertIn('vinci|kamlynk|vibe|betterbird|codex)', (SOURCE / 'main/bin' / name).read_text())
         state = dict(installed=False, tools=None, download=None, declared=[])
         with patch.object(mainpages, 'apt_state', return_value=state), patch.object(mainpages, 'problem_text', return_value=''):
             html = mainpages.render(row)
         self.assertIn('aptus://debinst_vibe', html)
         self.assertIn('Make captions (Vibe)', html)
+
+    def test_codex_archive_matches_the_page_and_tools(self):
+        import mainpages
+        import vendortree
+        import tools
+        row = catalogue.entry('codex')
+        self.assertEqual(mainpages.request('aptus://accbot_codex'), (row, None))
+        self.assertIn('aptus://accbot_codex', (SOURCE / 'main' / row['page']).read_text())
+        found = vendortree.listing(row)
+        self.assertEqual(row['size'], found['archive']['size'])
+        self.assertEqual(row['url'], found['base'] + found['archive']['file'])
+        self.assertEqual(row['version'], found['version'])
+        self.assertEqual(found['archive']['root'], found['files'][0]['src'])
+        self.assertEqual(tools.declared(row), ['bubblewrap'])
+        self.assertEqual(row['launcher'], {'/usr/bin/codex': 'codex'})
+        for code in ('en', 'pl', 'pt_BR', 'fr', 'de', 'es', 'ja', 'ko', 'zh_CN', 'zh_TW'):
+            words = json.loads((SOURCE / 'lang' / (code + '.json')).read_text())
+            for term in ('OpenAI', 'Apache-2.0', 'codex', 'AppCenter', words['reinstall']):
+                self.assertIn(term, words[row['note']])
+            self.assertIn('Codex CLI', words[row['removal_note']])
+            self.assertIn('gone.tgz', words['archive_gone'].format(host='example.org', file='gone.tgz'))
+
+    def test_codex_reinstall_remains_available_after_a_pin_change(self):
+        import mainpages
+        import vendortree
+        with tempfile.TemporaryDirectory() as tmp, patch.object(mainpages, 'problem_text', return_value=''), \
+                patch.object(mainpages.tools, 'plan', return_value=None), \
+                patch.object(common.install_downloads(), 'metered', return_value=('yes', 'yes')):
+            base = Path(tmp)
+            link = base / 'command'
+            row = dict(catalogue.entry('codex'), prefix=tmp, launcher={str(link): 'codex'})
+            marker = base / '.aptus-managed'
+            program = base / 'codex'
+            program.write_bytes(b'older copy')
+            program.chmod(0o755)
+            link.symlink_to(program)
+            marker.write_text(vendortree.marker_text(dict(row, version='0.0.1', manifest_sha256='a' * 64)))
+            self.assertFalse(vendortree.installed(row))
+            page = mainpages.render(row)
+            for item in ('0.0.1', row['version'], row['url'], 'aptus://debrein_codex', 'aptus://debremo_codex'):
+                self.assertIn(item, page)
+            self.assertNotIn('aptus://debinst_codex', page)
+            for invalid in (vendortree.marker_text(row), 'other\n0.0.1\n' + 'a' * 64 + '\n', 'codex\ninvalid'):
+                marker.write_text(invalid)
+                self.assertNotIn('aptus://debrein_codex', mainpages.render(row))
+
+    def test_removal_confirmation_only_follows_success(self):
+        import mainpages
+        row = catalogue.entry('codex')
+        with patch.dict(os.environ, YAD_PID='1'), patch.object(mainpages, 'replace_window') as reopen, \
+                patch.object(mainpages, 'problem_records', return_value=[{'key': 'codex'}]), \
+                patch.object(mainpages.subprocess, 'run') as run:
+            for operation, status, expected in [('remove', 1, False), ('remove', 0, True), ('install', 0, False)]:
+                run.return_value.returncode = status
+                mainpages.handle(row, operation)
+                self.assertEqual('--removed' in reopen.call_args.args[0], expected)
 
     def test_exact_routes_only(self):
         for row in catalogue.entries():

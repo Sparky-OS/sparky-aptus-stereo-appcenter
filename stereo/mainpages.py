@@ -91,6 +91,12 @@ def render(row, removed=False):
         button = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
         return in_page(row, text, main, e, f'<p><b>{e(row["name"])}</b></p>' + download_details(row, text) + note + needs
                        + f'<p>{e(errors)}</p>' + ('' if selected else lines) + f'<p>{button}</p>')
+    # A refreshed pin needs the new size and tools above and the previous copy's Reinstall button.
+    previous = vendortree.other_version(row) if row['id'] == 'codex' and not selected else None
+    selected = selected or previous is not None
+    status = text['installed' if selected else 'absent']
+    if previous:
+        status += ' · ' + previous
     operation, label = ('debremo', 'remove') if selected else ('debinst', 'install')
     buttons = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
     if selected:
@@ -102,7 +108,7 @@ def render(row, removed=False):
     return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['id'] + '_note'])}</p>{removal}
 <p>{e(row.get('author', 'Dionatan Simioni'))} · {e(row['version'])}</p>
 <p>{e(text['download_size'])}: {row['size']:,} B</p>{facts}{needs}
-<p>{e(text['installed' if selected else 'absent'])}</p>
+<p>{e(status)}</p>
 <div style="color:#9a1818;white-space:pre-wrap">{e(errors)}</div>{lines}<p>{buttons}</p>''')
 
 

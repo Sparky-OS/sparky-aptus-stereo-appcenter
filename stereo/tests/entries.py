@@ -76,6 +76,30 @@ class Transactions(unittest.TestCase):
             self.assertIn('Codex CLI', words[row['removal_note']])
             self.assertIn('gone.tgz', words['archive_gone'].format(host='example.org', file='gone.tgz'))
 
+    def test_codex_reinstall_remains_available_after_a_pin_change(self):
+        import mainpages
+        import vendortree
+        with tempfile.TemporaryDirectory() as tmp, patch.object(mainpages, 'problem_text', return_value=''), \
+                patch.object(mainpages.tools, 'plan', return_value=None), \
+                patch.object(common.install_downloads(), 'metered', return_value=('yes', 'yes')):
+            base = Path(tmp)
+            link = base / 'command'
+            row = dict(catalogue.entry('codex'), prefix=tmp, launcher={str(link): 'codex'})
+            marker = base / '.aptus-managed'
+            program = base / 'codex'
+            program.write_bytes(b'older copy')
+            program.chmod(0o755)
+            link.symlink_to(program)
+            marker.write_text(vendortree.marker_text(dict(row, version='0.0.1', manifest_sha256='a' * 64)))
+            self.assertFalse(vendortree.installed(row))
+            page = mainpages.render(row)
+            for item in ('0.0.1', row['version'], row['url'], 'aptus://debrein_codex', 'aptus://debremo_codex'):
+                self.assertIn(item, page)
+            self.assertNotIn('aptus://debinst_codex', page)
+            for invalid in (vendortree.marker_text(row), 'other\n0.0.1\n' + 'a' * 64 + '\n', 'codex\ninvalid'):
+                marker.write_text(invalid)
+                self.assertNotIn('aptus://debrein_codex', mainpages.render(row))
+
     def test_removal_confirmation_only_follows_success(self):
         import mainpages
         row = catalogue.entry('codex')

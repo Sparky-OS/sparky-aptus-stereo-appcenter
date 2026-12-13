@@ -58,6 +58,8 @@ def render(row, removed=False):
         return render_apt(row, text, main, e)
     if row['kind'] == 'store':
         return render_store(row, text, main, e)
+    if row['kind'] == 'maker':
+        return render_maker(row, text, main, e, removed)
     # a maker's tree (Betterbird's archive, ORDER 70) is installed when every pinned file is in place, as on the stereo pages
     download = credited_download(row)
     if download:
@@ -91,12 +93,7 @@ def render(row, removed=False):
         button = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
         return in_page(row, text, main, e, f'<p><b>{e(row["name"])}</b></p>' + download_details(row, text) + note + needs
                        + f'<p>{e(errors)}</p>' + ('' if selected else lines) + f'<p>{button}</p>')
-    # A refreshed pin needs the new size and tools above and the previous copy's Reinstall button.
-    previous = vendortree.other_version(row) if row['id'] == 'codex' and not selected else None
-    selected = selected or previous is not None
     status = text['installed' if selected else 'absent']
-    if previous:
-        status += ' · ' + previous
     operation, label = ('debremo', 'remove') if selected else ('debinst', 'install')
     buttons = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
     if selected:
@@ -190,6 +187,58 @@ def render_apt(row, text, main, e):
 <p>{e(row.get('author', ''))}</p>{lines}
 <p>{e(text['installed' if selected else 'absent'])}</p>
 <div style="color:#9a1818;white-space:pre-wrap">{e(errors)}</div><p>{buttons}</p>''')
+
+
+def render_maker(row, text, main, e, removed=False):
+    """A tool whose maker releases often and updates itself (makers.py): what it is, who makes it, its licence and the account
+    it needs; that it is installed for this person alone, where the maker's installer puts it, and how it updates; what is
+    verified; then, read from the maker just now, the release and its size, the tools and the metered notice. Installed: the
+    version as the tool itself reports it, and Uninstall. Nothing on the card names a version or size of ours."""
+    import makers
+    user = makers.person()
+    if user is None:
+        return in_page(row, text, main, e, f'<p><b>{e(row["name"])}</b></p><p>{e(text["maker_no_person"].format(name=row["name"]))}</p>')
+    reported = makers.installed(row, user)
+    errors = problem_text(PACKAGE, row['id'])
+    facts, lines, needs = '', '', ''
+    if reported is None:
+        try:
+            release = makers.resolve(row, user)
+        except makers.Refused as error:
+            release, errors = None, '\n'.join(filter(None, [errors, str(error)]))
+        downloads = []
+        if release:
+            facts = '<p>' + e(text['maker_size'].format(size=makers.human(release['size']), bytes=f"{release['size']:,}",
+                                                       version=release['version'], host=release['host'])) + '</p>'
+            downloads.append(dict(package=row['name'], version=release['version'], size=release['size'], source=release['source']))
+        try:
+            found = tools.plan(row)
+        except tools.Refused as error:
+            found, errors = None, '\n'.join(filter(None, [errors, str(error)]))
+        if found:
+            downloads.append(tools.download(found))
+            needs = ''.join('<p class="tools">' + e(line) + '</p>' for line in tools.lines(row, found))
+        if downloads:
+            reader = install_downloads()
+            import apt_pkg
+            apt_pkg.init_config()
+            mode, problem = reader.announce_mode(apt_pkg.config.find(reader.OPTION, ''))
+            if problem:
+                raise RuntimeError(problem)
+            notice = reader.assess(downloads, mode, 'asked')
+            lines = ''.join('<p>' + e(line) + '</p>' for line in notice['text'][:-1]) if notice['announce'] else ''
+    status = text['maker_installed_status'].format(version=reported) if reported else text['absent']
+    removal = ''
+    if 'removal_note' in row:
+        removal = f'<p>{e(text["tree_removed"].format(name=row["name"]) + " " if removed and not reported else "")}{e(text[row["removal_note"]])}</p>'
+    operation, label = ('debremo', 'remove') if reported else ('debinst', 'install')
+    button = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
+    return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['note']])}</p>
+<p>{e(text['maker_how'].format(name=row['name'], maker=row['author'], place=row['place']))} {e(text[row['update_note']])}</p>
+<p>{e(text[row['verify_note']])}</p>{removal}
+<p>{e(row['author'])} · {e(text[row['licence']['note']] if 'note' in row['licence'] else row['licence']['name'])}</p>{facts}{needs}
+<p>{e(status)}</p>
+<div style="color:#9a1818;white-space:pre-wrap">{e(errors)}</div>{lines}<p>{button}</p>''')
 
 
 def render_store(row, text, main, e):

@@ -20,6 +20,10 @@ ACTION = str(BASE / 'actions/entry')
 ONLY_OURS = Path('/etc/apt/preferences.d/sparky-stereo-only-ours')
 ENV = dict(os.environ, PATH='/usr/sbin:/usr/bin:/sbin:/bin', DEBIAN_FRONTEND='noninteractive')
 ENV.pop('PKEXEC_UID', None)
+# an entry of the kind "maker" is installed for one person, in their home: the account pkexec named, carried to the engine's
+# command as --person (kept in its repair command), and the release that person's resolve read, said before the download
+PERSON = None
+RELEASE = None
 
 
 def only_ours():
@@ -67,6 +71,10 @@ def installed(row):
     if row['kind'] == 'tree':
         import vendortree
         return vendortree.installed(row)
+    if row['kind'] == 'maker':
+        import makers
+        user = PERSON or makers.person()
+        return user is not None and makers.MAKERS[row['maker']](Path(user.pw_dir), row).present()
     if row['kind'] == 'download':
         path = DOWNLOADS / row['filename']
         if not path.is_file() or (credited_download(row) and path.stat().st_size != row['size']):
@@ -445,12 +453,30 @@ def tree_change(row, operation, found=None):
     vendortree.change(row, operation, lambda: tools.ensure(row, found))
 
 
+def maker_change(row, operation, found=None):
+    """The tools as root (the verifier), then everything else as the person: the release fetched, verified and placed in
+    their home where the maker's installer puts it, or removed from there; their settings and sign-in are not touched."""
+    import makers
+    if operation == 'install':
+        tools.ensure(row, found)
+        makers.install(row, PERSON, RELEASE)
+    else:
+        makers.remove(row, PERSON)
+
+
 def announce(row, found):
     """Said before anything is fetched: the tools the entry brings with apt's sizes, then, on a metered connection (or when
     NetworkManager cannot be read), the install-time download notice for the program's own download and the tools' together."""
     for line in tools.lines(row, found):
         print(line, flush=True)
     downloads = []
+    if row['kind'] == 'maker':
+        import makers
+        global RELEASE
+        RELEASE = makers.resolve(row, PERSON)
+        print(messages()['maker_size'].format(size=makers.human(RELEASE['size']), bytes=f"{RELEASE['size']:,}",
+                                              version=RELEASE['version'], host=RELEASE['host']), flush=True)
+        downloads.append(dict(package=row['name'], version=RELEASE['version'], size=RELEASE['size'], source=RELEASE['source']))
     if credited_download(row):
         print(messages()['download_size'], row['size'], 'B', row['author'], row['licence'], row['documentation'], flush=True)
     if row['kind'] in ('appimage', 'tree') or credited_download(row):
@@ -477,7 +503,7 @@ def change(row, operation):
         announce(row, found)
     try:
         {'apt': apt_change, 'flatpak': flatpak_change, 'download': download, 'appimage': appimage_change,
-         'tree': tree_change}[row['kind']](row, operation, found)
+         'tree': tree_change, 'maker': maker_change}[row['kind']](row, operation, found)
         if installed(row) != (operation == 'install'):
             raise RuntimeError(row['name'] + ': ' + messages()['installed' if installed(row) else 'absent'])
     except Exception:
@@ -502,10 +528,14 @@ def main():
         except StopIteration:
             return 2
         return 0
-    if len(sys.argv) != 3 or sys.argv[2] not in ('install', 'remove', 'repair', '--install', '--remove', 'reinstall'):
+    arguments = sys.argv[1:]
+    named = None
+    if len(arguments) == 4 and arguments[2] == '--person' and arguments[3].isdigit():
+        named, arguments = arguments[3], arguments[:2]
+    if len(arguments) != 2 or arguments[1] not in ('install', 'remove', 'repair', '--install', '--remove', 'reinstall'):
         return 2
     try:
-        row = entry(sys.argv[1])
+        row = entry(arguments[0])
     except StopIteration:
         return 2
     if row['kind'] == 'store':
@@ -514,7 +544,16 @@ def main():
     if os.geteuid() != 0:
         print(messages()['entry_authorization'], file=sys.stderr)
         return 1
-    operation = sys.argv[2]
+    operation = arguments[1]
+    person = []
+    if row['kind'] == 'maker':
+        import makers
+        global PERSON
+        PERSON = makers.person(dict(os.environ, SPARKY_APTUS_PERSON=named) if named else os.environ)
+        if PERSON is None:
+            print(messages()['maker_no_person'].format(name=row['name']), file=sys.stderr)
+            return 1
+        person = ['--person', str(PERSON.pw_uid)]
     if operation == 'reinstall':
         operation = 'install'
     if operation == 'repair':
@@ -522,9 +561,10 @@ def main():
     if operation.startswith('--'):
         change(row, operation[2:])
         return 0
-    command = [ACTION, row['id'], operation]
+    command = [ACTION, row['id'], operation, *person]
     return subprocess.run([ENGINE, 'run', '--machine', '--repair', json.dumps(command),
-                           PACKAGE, row['id'], 'LOCAL91', '--', ACTION, row['id'], '--' + operation], env=ENV).returncode
+                           PACKAGE, row['id'], 'LOCAL91', '--', ACTION, row['id'], '--' + operation, *person],
+                          env=ENV).returncode
 
 
 if __name__ == '__main__':

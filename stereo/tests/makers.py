@@ -237,6 +237,9 @@ class CodexWay(Home):
 
     def test_green_places_it_where_the_installer_does(self):
         result = self.install(codex_record(codex_package()))
+        # a card's reading of the release and an install: seven requests, all to OpenAI's own release host
+        self.assertEqual([asked.split()[0] for asked in HOST.asked], ['GET', 'HEAD', 'HEAD', 'HEAD', 'GET', 'GET', 'GET'])
+        self.assertTrue(all(asked.split()[1].startswith('https://releases.openai.com/codex/') for asked in HOST.asked), HOST.asked)
         root = self.home / '.codex/packages/standalone'
         release = root / 'releases' / f'{VERSION}-{TARGET}'
         self.assertEqual(result['place'], str(release))
@@ -330,6 +333,9 @@ class ClaudeWay(Home):
     def test_green_verifies_the_signed_manifest_then_lets_the_program_place_itself(self):
         program = self.program()
         result = self.install(self.host(program))
+        # the release read (latest, manifest) and an install (manifest, signature, key, program): six requests to Anthropic's host
+        self.assertEqual(len(HOST.asked), 6)
+        self.assertTrue(all(asked.split()[1].startswith('https://downloads.claude.ai/') for asked in HOST.asked), HOST.asked)
         self.assertEqual(result['place'], str(self.home / '.local/share/claude/versions' / VERSION))
         self.assertEqual(os.readlink(self.home / '.local/bin/claude'), str(self.home / '.local/share/claude/versions' / VERSION))
         self.assertTrue(self.maker().present())

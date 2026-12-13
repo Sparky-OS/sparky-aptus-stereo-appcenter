@@ -199,7 +199,12 @@ def fetch_archive(row, found, work, say=print):
     archive = found['archive']
     room(row, found, work)
     path = work.parent / 'archive'
-    result = subprocess.run(CURL + ['--output', str(path), found['base'] + archive['file']])
+    result = subprocess.run(CURL + ['--write-out', '%{http_code}', '--output', str(path), found['base'] + archive['file']],
+                            stdout=subprocess.PIPE, text=True)
+    if result.returncode == 22 and result.stdout in ('404', '410'):
+        raise RuntimeError(text['archive_gone'].format(host=urlsplit(found['base']).hostname, file=archive['file']))
+    if result.returncode == 23:
+        raise RuntimeError(text['download_save'])
     if result.returncode:
         raise RuntimeError(text['download_failed'].format(name=row['name'], host=urlsplit(found['base']).hostname, code=result.returncode))
     if not path.is_file() or path.stat().st_size != archive['size'] or digest(path) != archive['sha256']:
@@ -283,7 +288,7 @@ def change(row, operation, ensure_tools=None, say=print):
                 link.unlink()
         if base.exists():
             shutil.rmtree(base)
-        say(text['tree_removed'].format(name=row['name']))
+        say(text[row.get('removal_note', 'tree_removed')].format(name=row['name']))
         return
     minimum = row.get('min_glibc', '2.39')
     if platform.machine() != 'x86_64':

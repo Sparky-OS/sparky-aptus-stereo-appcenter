@@ -151,6 +151,14 @@ class Install(unittest.TestCase):
             self.run_change(row, served, code=6)
         self.assertNothingInstalled(row)
 
+    def test_gone_and_server_error_are_different(self):
+        row, served = fixture(self.directory)
+        for status, reason in [('404', 'no longer offers'), ('410', 'no longer offers'), ('500', 'curl exit 22')]:
+            result = subprocess.CompletedProcess([], 22, stdout=status)
+            with patch.object(vendortree.subprocess, 'run', return_value=result), self.assertRaisesRegex(RuntimeError, reason):
+                vendortree.change(row, 'install', say=self.said.append)
+            self.assertNothingInstalled(row)
+
     def test_red_no_room_is_said_before_anything_is_downloaded(self):
         row, served = fixture(self.directory)
         calls = []

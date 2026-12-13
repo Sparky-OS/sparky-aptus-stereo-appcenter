@@ -95,7 +95,8 @@ def render(row):
     buttons = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
     if selected:
         buttons += f' <a class="buttonmenu" href="aptus://debrein_{row["id"]}">{e(text["reinstall"])}</a>'
-    return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['id'] + '_note'])}</p>
+    removal = f'<p>{e(text[row["removal_note"]])}</p>' if 'removal_note' in row else ''
+    return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['id'] + '_note'])}</p>{removal}
 <p>{e(row.get('author', 'Dionatan Simioni'))} · {e(row['version'])}</p>
 <p>{e(text['download_size'])}: {row['size']:,} B</p>{facts}{needs}
 <p>{e(text['installed' if selected else 'absent'])}</p>

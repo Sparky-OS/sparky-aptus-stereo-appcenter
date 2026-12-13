@@ -95,5 +95,8 @@
   "download_offline": "Cannot reach the server. Check your internet connection and try again.",
   "download_transfer": "Download failed. Try again later.",
   "download_checksum": "The size or SHA-256 differs. The file was refused. Check for updates in Stereo APTus.",
-  "download_save": "Cannot save the file. Check free space and permissions, then try again."
+  "download_save": "Cannot save the file. Check free space and permissions, then try again.",
+  "codex_note": "Codex CLI by OpenAI helps you write and review code in the terminal (Apache-2.0). You need your own OpenAI account. Run codex to sign in.",
+  "codex_keep": "Removing Codex CLI leaves your settings and sign-in untouched.",
+  "archive_gone": "{host} no longer offers {file} at this address. Check for an AppCenter update. Nothing was installed."
 }

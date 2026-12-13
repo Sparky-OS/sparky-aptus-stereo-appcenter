@@ -95,5 +95,8 @@
   "download_offline": "No se puede acceder al servidor. Revisa la conexión a Internet e inténtalo de nuevo.",
   "download_transfer": "Falló la descarga. Vuelve a intentarlo más tarde.",
   "download_checksum": "El tamaño o la suma SHA-256 no coincide. Se rechazó el archivo. Busca actualizaciones en Stereo APTus.",
-  "download_save": "No se puede guardar el archivo. Revisa el espacio libre y los permisos y vuelve a intentarlo."
+  "download_save": "No se puede guardar el archivo. Revisa el espacio libre y los permisos y vuelve a intentarlo.",
+  "codex_note": "Codex CLI de OpenAI te ayuda a escribir y revisar código en la terminal (Apache-2.0). Necesitas tu propia cuenta de OpenAI. Ejecuta codex para iniciar sesión.",
+  "codex_keep": "Al eliminar Codex CLI se conservan tu configuración y tu sesión.",
+  "archive_gone": "{host} ya no ofrece {file} en esta dirección. Busca una actualización de AppCenter. No se instaló nada."
 }

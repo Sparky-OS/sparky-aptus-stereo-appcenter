@@ -95,5 +95,8 @@
   "download_offline": "Nie można połączyć się z serwerem. Sprawdź połączenie z internetem i spróbuj ponownie.",
   "download_transfer": "Pobieranie nie powiodło się. Spróbuj później.",
   "download_checksum": "Rozmiar lub suma SHA-256 jest inna. Odrzucono plik. Sprawdź aktualizacje w Stereo APTus.",
-  "download_save": "Nie można zapisać pliku. Sprawdź wolne miejsce i uprawnienia, a następnie spróbuj ponownie."
+  "download_save": "Nie można zapisać pliku. Sprawdź wolne miejsce i uprawnienia, a następnie spróbuj ponownie.",
+  "codex_note": "Codex CLI firmy OpenAI pomaga pisać i sprawdzać kod w terminalu (Apache-2.0). Potrzebujesz własnego konta OpenAI. Uruchom codex, aby się zalogować.",
+  "codex_keep": "Usunięcie Codex CLI zachowuje ustawienia i dane logowania.",
+  "archive_gone": "Serwer {host} nie udostępnia już pliku {file} pod tym adresem. Sprawdź dostępność aktualizacji AppCenter. Niczego nie zainstalowano."
 }

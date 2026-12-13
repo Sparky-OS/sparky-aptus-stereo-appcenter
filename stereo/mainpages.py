@@ -205,7 +205,8 @@ def render_maker(row, text, main, e, removed=False):
         try:
             release = makers.resolve(row, user)
         except makers.Refused as error:
-            release, errors = None, '\n'.join(filter(None, [errors, str(error)]))
+            # the same sentence the engine already keeps for the last attempt is said once
+            release, errors = None, errors if str(error) in errors else '\n'.join(filter(None, [errors, str(error)]))
         downloads = []
         if release:
             facts = '<p>' + e(text['maker_size'].format(size=makers.human(release['size']), bytes=f"{release['size']:,}",

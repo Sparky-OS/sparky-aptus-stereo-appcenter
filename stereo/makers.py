@@ -146,7 +146,9 @@ def installed(row, user):
 def curl(url, output, limit, name):
     """Fetch URL into OUTPUT (bytes at most LIMIT); a failure is the sentence for what curl says happened."""
     try:
-        subprocess.run([*CURL, '--max-time', '1800', '--max-filesize', str(limit), '--output', str(output), url], check=True)
+        # curl's own lines (English) are not shown: the sentence below says what failed, with curl's exit status
+        subprocess.run([*CURL, '--max-time', '1800', '--max-filesize', str(limit), '--output', str(output), url], check=True,
+                       capture_output=True)
     except subprocess.CalledProcessError as error:
         host = url.split('/')[2]
         if error.returncode in OFFLINE:

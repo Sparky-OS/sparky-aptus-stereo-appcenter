@@ -373,7 +373,7 @@ class Program(Home):
 
 
 class Card(unittest.TestCase):
-    def render(self, reported, release=None, removed=False, refused=None):
+    def render(self, reported, release=None, removed=False, refused=None, kept=''):
         import mainpages
         import tools
         mainpages.BASE = SOURCE
@@ -381,7 +381,7 @@ class Card(unittest.TestCase):
         resolve = (lambda row, user: (_ for _ in ()).throw(refused)) if refused else (lambda row, user: release)
         with patch.object(makers, 'person', return_value=pwd.getpwuid(os.getuid())), \
                 patch.object(makers, 'installed', return_value=reported), patch.object(makers, 'resolve', side_effect=resolve), \
-                patch.object(mainpages, 'problem_text', return_value=''), patch.object(tools, 'plan', return_value=None), \
+                patch.object(mainpages, 'problem_text', return_value=kept), patch.object(tools, 'plan', return_value=None), \
                 patch.object(common.install_downloads(), 'metered', return_value=('yes', 'yes')):
             return mainpages.render(row, removed)
 
@@ -404,6 +404,18 @@ class Card(unittest.TestCase):
         release = dict(version='9.8.7', size=1, source='https://github.com/x', host='github.com')
         page = self.render(None, release, removed=True)
         self.assertIn(text('tree_removed', name='Codex CLI') + ' ' + text('codex_keep'), page)
+
+    def test_a_failure_the_engine_keeps_is_said_once(self):
+        sentence = text('maker_offline', name='Codex CLI', host='api.github.com', code=6)
+        page = self.render(None, refused=makers.Refused(sentence), kept='Changing Stereo APTus failed.\n' + sentence)
+        self.assertEqual(page.count(sentence), 1)
+
+    def test_curl_lines_stay_out_of_the_sentence(self):
+        with patch.object(makers.subprocess, 'run', side_effect=subprocess.CalledProcessError(6, ['curl'])) as run, \
+                self.assertRaises(makers.Refused) as caught:
+            makers.curl('https://api.github.com/x', '/tmp/none', 10, 'Codex CLI')
+        self.assertTrue(run.call_args.kwargs.get('capture_output'))
+        self.assertNotIn('curl:', str(caught.exception))
 
     def test_no_network_on_the_card_is_said_and_install_stays(self):
         page = self.render(None, refused=makers.Refused(text('maker_offline', name='Codex CLI', host='github.com', code=6)))

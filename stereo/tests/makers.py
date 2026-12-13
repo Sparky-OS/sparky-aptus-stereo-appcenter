@@ -5,6 +5,7 @@ where the maker's own installer puts it, verified against what the maker signs a
 No network and no maker's program: curl is replaced by a function that copies the bytes a fixture holds for the address it was
 given, the signature checks (cosign, gpgv) by their answers, and the program by a small script. The red controls are the green
 cases with one thing changed: a digest, a signer, a missing file, a full disk, a program that does not answer."""
+import email.utils
 import hashlib
 import io
 import json
@@ -16,6 +17,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import types
 import unittest
 from unittest.mock import patch
@@ -403,13 +405,16 @@ class Program(Home):
     def test_each_host_answer_is_said_for_what_it_is(self):
         url = 'https://releases.openai.com/codex/x.tgz'
         fields = dict(name='Codex CLI', host='releases.openai.com', what='x.tgz')
-        reset = '1797199999'
+        # times from the clock, so that the reset and the date stay ahead of the moment the tests run
+        reset = str(int(time.time()) + 3600)
+        later = time.time() + 600
         cases = [(404, {}, text('maker_missing', **fields)),
                  (410, {}, text('maker_missing', **fields)),
                  (403, {}, text('maker_refused', status=403, **fields)),
                  (403, {'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset},
                   text('maker_refused_until', status=403, when=makers.time_text(int(reset)), **fields)),
-                 (429, {'retry-after': 'Sun, 13 Dec 2026 22:30:00 GMT'}, text('maker_refused_until', status=429, when='22:30 UTC', **fields)),
+                 (429, {'retry-after': email.utils.formatdate(later, usegmt=True)},
+                  text('maker_refused_until', status=429, when=makers.time_text(later), **fields)),
                  (500, {}, text('maker_host_failed', status=500, **fields)),
                  (503, {'retry-after': '120'}, text('maker_host_failed', status=503, **fields)),
                  (400, {}, text('maker_host_answer', status=400, **fields))]

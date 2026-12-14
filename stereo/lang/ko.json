@@ -158,5 +158,6 @@
   "qwen_code_partner": "파트너로서 당신이 쓴 내용과, 읽도록 허락한 파일과 명령 출력을 당신이 고른 제공자에게 보냅니다: 계정으로 쓰는 Qwen, OpenAI, Anthropic, Google, 또는 llama.cpp 같은 자신의 서버입니다. 설정에서 끄지 않으면 사용 통계를 보냅니다.",
   "qwen_code_update": "Qwen Code는 qwen update를 실행하면 그 자리에서 업데이트됩니다.",
   "qwen_code_verify": "무엇이든 두기 전에, npm 레지스트리가 기록한 SHA-512, 그 기록에 대한 레지스트리의 서명, 그리고 GitHub의 QwenLM/qwen-code 릴리스 워크플로가 서명한 빌드 출처(Sigstore)로 패키지를 확인합니다. 그다음 npm이 함께 가져오는 모든 패키지를 확인하며, 설치 스크립트는 하나도 실행하지 않습니다.",
-  "qwen_code_keep": "Qwen Code를 제거해도 설정과 로그인 정보(홈 폴더의 .qwen)는 그대로 남습니다."
+  "qwen_code_keep": "Qwen Code를 제거해도 설정과 로그인 정보(홈 폴더의 .qwen)는 그대로 남습니다.",
+  "anthropic-agent-skills_note": "Anthropic의 Agent Skills: 작업에 필요할 때 AI 파트너가 불러오는 스킬 14개(PDF 파일, 코드로 만드는 아트, MCP 서버, Claude API, 웹 앱 테스트, 테마 등). Anthropic의 저작물로 Apache License 2.0을, 글꼴은 SIL Open Font License를 따르며, 바꾸지 않고 설치합니다. 다음 로그인부터 이 컴퓨터에서 스킬 폴더를 읽는 모든 파트너 프로그램이 이를 찾습니다: Claude Code, Codex CLI, Gemini CLI, OpenCode, GitHub Copilot, Cursor, goose, Cline(바로 쓰려면: sparky-stereo-skills link --source anthropic-agent-skills). 이름이 같은 사용자 본인의 스킬이 항상 우선합니다. 컬렉션 중 스킬 5개는 함께 담긴 부분에 라이선스가 밝혀져 있지 않아 포함하지 않았습니다."
 }

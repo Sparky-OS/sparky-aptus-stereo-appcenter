@@ -158,5 +158,6 @@
   "qwen_code_partner": "作为伙伴，它会把你写的内容，以及你允许它读取的文件和命令输出，发送给你选择的提供方：使用你账户的 Qwen、OpenAI、Anthropic、Google，或你自己的服务器，例如 llama.cpp 的服务器。除非你在其设置中关闭，它会发送使用统计。",
   "qwen_code_update": "运行 qwen update 时，Qwen Code 会在原位置更新自己。",
   "qwen_code_verify": "在放置任何内容之前，软件包会按照 npm 注册表为其记录的 SHA-512、注册表对该记录的签名，以及 GitHub 上 QwenLM/qwen-code 的发布工作流为其签署的构建来源证明（Sigstore）进行校验。随后 npm 会校验它带来的每个软件包，并且不运行它们的任何安装脚本。",
-  "qwen_code_keep": "移除 Qwen Code 会保留你的设置和登录信息（主文件夹中的 .qwen）。"
+  "qwen_code_keep": "移除 Qwen Code 会保留你的设置和登录信息（主文件夹中的 .qwen）。",
+  "anthropic-agent-skills_note": "Anthropic 的 Agent Skills：14 个技能（PDF 文件、用代码创作艺术、MCP 服务器、Claude API、Web 应用测试、主题等），你的 AI 伙伴在任务需要时加载它们。它们是 Anthropic 的作品，采用 Apache License 2.0，字体采用 SIL Open Font License，原样安装。从你下次登录起，这台计算机上每个读取技能文件夹的伙伴程序都会找到它们：Claude Code、Codex CLI、Gemini CLI、OpenCode、GitHub Copilot、Cursor、goose 和 Cline（立即生效：sparky-stereo-skills link --source anthropic-agent-skills）。你自己的同名技能始终优先。该集合中有五个技能未包含在内，因为它们附带的某个部分没有说明许可证。"
 }

@@ -704,10 +704,14 @@ class Npm(Maker):
             raise Refused(say('maker_node_old', name=self.name, version=version, need=need, found=found))
         return found
 
-    def resolve(self):
+    def resolve(self, version=None):
+        """The maker's current release (the registry's `latest` tag) and the tree npm installs for it. VERSION is only for a
+        proof that places an earlier release by this same way, so that the tool's own update can be watched reaching it;
+        no card, action or command line passes one."""
         system = self.system()
-        tags = json.loads(read(f'{self.REGISTRY}/-/package/{npm_name(self.package)}/dist-tags', 1 << 20, self.name))
-        version = str(tags.get('latest', ''))
+        if version is None:
+            tags = json.loads(read(f'{self.REGISTRY}/-/package/{npm_name(self.package)}/dist-tags', 1 << 20, self.name))
+            version = str(tags.get('latest', ''))
         if not npmtree.VERSION.match(version):
             raise Refused(say('maker_missing', name=self.name, host='registry.npmjs.org', what=self.package + '@latest'))
         counted = {'requests': 1}

@@ -167,5 +167,17 @@
     "update_note": "claude_code_update",
     "verify_note": "claude_code_verify",
     "removal_note": "claude_code_keep"
+  },
+  {
+    "id": "anthropic-agent-skills",
+    "name": "Agent Skills (Anthropic)",
+    "section": "main",
+    "kind": "apt",
+    "package": "anthropic-agent-skills",
+    "sizes": true,
+    "problem_key": "install",
+    "page": "accessories-chatbot.html",
+    "key": "accbot",
+    "author": "Anthropic"
   }
 ]

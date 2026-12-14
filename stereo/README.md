@@ -87,3 +87,8 @@ Phone as a camera is an entry of Graphics, Others since 0.1.16 (ORDER 25), besid
 It installs sparky-stereo-phone-camera, which brings DroidCam's client, scrcpy (its camera mode, the fully open way), adb and the virtual camera module (v4l2loopback-dkms) as its own Depends; the app center depends on none of them.
 The card says in the ten languages what each program is and what the phone needs (the DroidCam app from the phone's own store, or USB debugging and Android 12 or newer for scrcpy), that scrcpy's package fetches its small phone-side server from the project's release page and checks its SHA-256, and that the phone appears as the camera "Phone camera".
 The page is the row's `page` and `key` and Paweł's link in both trees: moving the entry to another page is those two fields and the two link lines.
+
+Anthropic's Agent Skills is an entry of Accessories, Chatbot since row 808, beside Codex CLI and Claude Code (`kind: apt`, `section: main`, `sizes: true`, `aptus://accbot_anthropic-agent-skills` in tree 9).
+It installs the edition's package anthropic-agent-skills: 14 skills of Anthropic's public collection, unchanged from one commit, after a licence table per skill and per bundled part (five left out for a part that states no licence).
+The card says in the ten languages what they are, that they are Anthropic's work under the Apache License 2.0 with fonts under the SIL Open Font License, which partner programs find them from the next login (sparky-stereo-skills links them, the person's own skill of a name always winning), and the command that links them at once; apt's sizes come before the button.
+The app center depends on nothing of it.

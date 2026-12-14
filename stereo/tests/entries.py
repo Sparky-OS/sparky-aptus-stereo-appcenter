@@ -55,6 +55,34 @@ class Transactions(unittest.TestCase):
         self.assertIn('aptus://debinst_vibe', html)
         self.assertIn('Make captions (Vibe)', html)
 
+    def test_anthropic_agent_skills_entry_installs_the_package(self):
+        # queue row 808: Anthropic's Agent Skills on Accessories, Chatbot, beside the partner programs that read them
+        import mainpages
+        mainpages.BASE = SOURCE
+        row = catalogue.entry('anthropic-agent-skills')
+        self.assertEqual((row['kind'], row['page'], row['key']), ('apt', 'accessories-chatbot.html', 'accbot'))
+        self.assertEqual(mainpages.request('aptus://accbot_anthropic-agent-skills'), (row, None))
+        self.assertEqual(mainpages.request('aptus://debinst_anthropic-agent-skills'), (row, 'install'))
+        self.assertEqual(mainpages.request('aptus://debremo_anthropic-agent-skills'), (row, 'remove'))
+        self.assertEqual(action.package_set(row), ['anthropic-agent-skills'])
+        version = types.SimpleNamespace(version='0.0~git20261204.c82f95b+dfsg-1+lc1')
+        with patch.dict(sys.modules, apt=types.SimpleNamespace(Cache=lambda: {'anthropic-agent-skills': types.SimpleNamespace(candidate=version)})), patch.object(action, 'held'), patch.object(action, 'run_said') as run:
+            action.apt_change(row, 'install')
+            self.assertEqual(run.call_args.args[1][-2:], ['install', 'anthropic-agent-skills=0.0~git20261204.c82f95b+dfsg-1+lc1'])
+        page = (SOURCE / 'main' / row['page']).read_text()
+        self.assertIn('aptus://accbot_anthropic-agent-skills', page)
+        state = dict(installed=False, tools=None, download=None, declared=[])
+        with patch.object(mainpages, 'apt_state', return_value=state), patch.object(mainpages, 'problem_text', return_value=''):
+            html = mainpages.render(row)
+        self.assertIn('aptus://debinst_anthropic-agent-skills', html)
+        self.assertIn('Apache License 2.0', html)
+        self.assertIn('Codex CLI', html)
+        for code in ('en', 'pl', 'pt_BR', 'fr', 'de', 'es', 'ja', 'ko', 'zh_CN', 'zh_TW'):
+            note = json.loads((SOURCE / 'lang' / (code + '.json')).read_text())['anthropic-agent-skills_note']
+            self.assertIn('Claude Code', note, code)
+            self.assertIn('sparky-stereo-skills link --source anthropic-agent-skills', note, code)
+            self.assertIn('14', note, code)
+
     def test_removal_confirmation_only_follows_success(self):
         import mainpages
         row = catalogue.entry('codex')

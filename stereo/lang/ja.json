@@ -128,5 +128,6 @@
   "maker_host_failed": "{name}: {host} がサーバー自身のエラーで応答したため（HTTP {status}）、リリースを読み取れませんでした。しばらくしてから再試行してください。何もインストールしていません。",
   "maker_host_answer": "{name}: {host} が {what} に HTTP {status} で応答したため、リリースを読み取れませんでした。何もインストールしていません。",
   "maker_untrusted": "{name}: {host} への安全な接続を確立できませんでした（curl の終了コード {code}）。提示された証明書をこのコンピューターが信頼していないか、途中で接続が改変されました。何もダウンロード・インストールしていません。",
-  "maker_no_size": "{name}: {host} が {what} のサイズを示さないため、ダウンロードを事前に告知することも上限を設けることもできません。何もインストールしていません。"
+  "maker_no_size": "{name}: {host} が {what} のサイズを示さないため、ダウンロードを事前に告知することも上限を設けることもできません。何もインストールしていません。",
+  "anthropic-agent-skills_note": "Anthropic の Agent Skills: タスクに必要なときに AI パートナーが読み込む 14 個のスキル (PDF ファイル、コードによるアート、MCP サーバー、Claude API、Web アプリのテスト、テーマなど)。Anthropic の著作物で Apache License 2.0、フォントは SIL Open Font License の下にあり、変更せずにインストールします。次回のログインから、スキルフォルダーを読むこのコンピューター上のすべてのパートナープログラムがこれらを見つけます: Claude Code、Codex CLI、Gemini CLI、OpenCode、GitHub Copilot、Cursor、goose、Cline (すぐに使うには: sparky-stereo-skills link --source anthropic-agent-skills)。同じ名前のあなた自身のスキルが常に優先されます。コレクションのうち 5 つのスキルは、同梱する部分にライセンスの記載がないため含まれていません。"
 }

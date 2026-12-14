@@ -128,5 +128,6 @@
   "maker_host_failed": "{name}: {host}이(가) 서버 자체 오류로 응답하여(HTTP {status}) 릴리스를 읽을 수 없습니다. 나중에 다시 시도하세요. 아무것도 설치하지 않았습니다.",
   "maker_host_answer": "{name}: {host}이(가) {what}에 대해 HTTP {status}(으)로 응답하여 릴리스를 읽을 수 없습니다. 아무것도 설치하지 않았습니다.",
   "maker_untrusted": "{name}: {host}에 안전한 연결을 만들 수 없습니다(curl 종료 코드 {code}). 제시된 인증서를 이 컴퓨터가 신뢰하지 않거나, 연결이 도중에 변경되었습니다. 아무것도 다운로드하거나 설치하지 않았습니다.",
-  "maker_no_size": "{name}: {host}이(가) {what}의 크기를 알려 주지 않아 다운로드를 미리 알리거나 제한할 수 없습니다. 아무것도 설치하지 않았습니다."
+  "maker_no_size": "{name}: {host}이(가) {what}의 크기를 알려 주지 않아 다운로드를 미리 알리거나 제한할 수 없습니다. 아무것도 설치하지 않았습니다.",
+  "anthropic-agent-skills_note": "Anthropic의 Agent Skills: 작업에 필요할 때 AI 파트너가 불러오는 스킬 14개(PDF 파일, 코드로 만드는 아트, MCP 서버, Claude API, 웹 앱 테스트, 테마 등). Anthropic의 저작물로 Apache License 2.0을, 글꼴은 SIL Open Font License를 따르며, 바꾸지 않고 설치합니다. 다음 로그인부터 이 컴퓨터에서 스킬 폴더를 읽는 모든 파트너 프로그램이 이를 찾습니다: Claude Code, Codex CLI, Gemini CLI, OpenCode, GitHub Copilot, Cursor, goose, Cline(바로 쓰려면: sparky-stereo-skills link --source anthropic-agent-skills). 이름이 같은 사용자 본인의 스킬이 항상 우선합니다. 컬렉션 중 스킬 5개는 함께 담긴 부분에 라이선스가 밝혀져 있지 않아 포함하지 않았습니다."
 }

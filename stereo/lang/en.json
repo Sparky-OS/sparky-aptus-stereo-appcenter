@@ -128,5 +128,6 @@
   "maker_host_failed": "{name}: {host} answered with an error of its own (HTTP {status}), so the release could not be read. Try again later. Nothing was installed.",
   "maker_host_answer": "{name}: {host} answered HTTP {status} for {what}, so the release could not be read. Nothing was installed.",
   "maker_untrusted": "{name}: a secure connection to {host} could not be set up (curl exit {code}): the certificate it showed is not one this computer trusts, or the connection was changed on its way. Nothing was downloaded or installed.",
-  "maker_no_size": "{name}: {host} does not say the size of {what}, so the download can be neither announced nor bounded. Nothing was installed."
+  "maker_no_size": "{name}: {host} does not say the size of {what}, so the download can be neither announced nor bounded. Nothing was installed.",
+  "anthropic-agent-skills_note": "Anthropic's Agent Skills: 14 skills (PDF files, art from code, MCP servers, the Claude API, web app tests, themes and more) that your AI partners load when a task needs them. They are Anthropic's work under the Apache License 2.0, with fonts under the SIL Open Font License, installed unchanged. From your next login, every partner program on this computer that reads skill folders finds them: Claude Code, Codex CLI, Gemini CLI, OpenCode, GitHub Copilot, Cursor, goose and Cline (at once: sparky-stereo-skills link --source anthropic-agent-skills). A skill of your own with the same name always wins. Five skills of the collection are not included because a part they bundle states no licence."
 }

@@ -128,5 +128,6 @@
   "maker_host_failed": "{name}：{host} 返回了服务器自身的错误（HTTP {status}），因此无法读取该版本。请稍后重试。未安装任何内容。",
   "maker_host_answer": "{name}：{host} 对 {what} 返回了 HTTP {status}，因此无法读取该版本。未安装任何内容。",
   "maker_untrusted": "{name}：无法与 {host} 建立安全连接（curl 退出码 {code}）：此计算机不信任对方出示的证书，或连接在途中被篡改。未下载或安装任何内容。",
-  "maker_no_size": "{name}：{host} 未提供 {what} 的大小，因此无法预先告知下载量，也无法限制下载。未安装任何内容。"
+  "maker_no_size": "{name}：{host} 未提供 {what} 的大小，因此无法预先告知下载量，也无法限制下载。未安装任何内容。",
+  "anthropic-agent-skills_note": "Anthropic 的 Agent Skills：14 个技能（PDF 文件、用代码创作艺术、MCP 服务器、Claude API、Web 应用测试、主题等），你的 AI 伙伴在任务需要时加载它们。它们是 Anthropic 的作品，采用 Apache License 2.0，字体采用 SIL Open Font License，原样安装。从你下次登录起，这台计算机上每个读取技能文件夹的伙伴程序都会找到它们：Claude Code、Codex CLI、Gemini CLI、OpenCode、GitHub Copilot、Cursor、goose 和 Cline（立即生效：sparky-stereo-skills link --source anthropic-agent-skills）。你自己的同名技能始终优先。该集合中有五个技能未包含在内，因为它们附带的某个部分没有说明许可证。"
 }

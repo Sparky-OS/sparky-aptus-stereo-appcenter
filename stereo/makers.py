@@ -927,6 +927,10 @@ class Npm(Maker):
         if self.folder.is_dir():
             shutil.rmtree(self.folder)
             removed.append(str(self.folder))
+        # a scope's folder (@google) goes with its last package, as npm uninstall leaves none behind
+        scope = self.folder.parent
+        if scope.name.startswith('@') and scope.is_dir() and not any(scope.iterdir()):
+            scope.rmdir()
         return removed
 
 

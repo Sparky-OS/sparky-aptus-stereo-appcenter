@@ -146,7 +146,9 @@ class Rows(unittest.TestCase):
             self.assertIn('http://127.0.0.1:4170', words['qwen_code_web'])
             self.assertIn('npm install -g @deepseek-ai/dsh@latest', words['deepseek_harness_update'])
             self.assertIn('qwen update', words['qwen_code_update'])
+            self.assertIn('npm install -g @qwen-code/qwen-code@latest', words['qwen_code_update'])
             self.assertIn('kimi update', words['kimi_code_update'])
+            self.assertIn('npm install -g @moonshot-ai/kimi-code@latest', words['kimi_code_update'])
             self.assertIn('prefix=~/.local', words['maker_how_npm'])
             self.assertNotIn('Ollama', ' '.join(words[key] for key in keys))
         self.assertIn('developer preview', english['deepseek_harness_preview'])
@@ -260,6 +262,7 @@ class Install(Home):
         removed = maker.remove()
         self.assertFalse(link.exists() or link.is_symlink())
         self.assertFalse(maker.folder.exists())
+        self.assertFalse(maker.folder.parent.exists())          # the empty scope folder goes too
         self.assertEqual(len(removed), 2)
         self.assertTrue((self.home / '.npmrc').exists())                     # the prefix line stays, as the card says
 

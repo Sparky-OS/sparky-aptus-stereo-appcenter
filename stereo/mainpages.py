@@ -209,8 +209,9 @@ def render_maker(row, text, main, e, removed=False):
             release, errors = None, errors if str(error) in errors else '\n'.join(filter(None, [errors, str(error)]))
         downloads = []
         if release:
-            facts = '<p>' + e(text['maker_size'].format(size=makers.human(release['size']), bytes=f"{release['size']:,}",
-                                                       version=release['version'], host=release['host'])) + '</p>'
+            facts = '<p>' + e(makers.size_text(release)) + '</p>'
+            if release.get('uncounted'):
+                facts += '<p>' + e(text['maker_npm_uncounted'].format(names=', '.join(release['uncounted']))) + '</p>'
             downloads.append(dict(package=row['name'], version=release['version'], size=release['size'], source=release['source']))
         try:
             found = tools.plan(row)
@@ -234,8 +235,13 @@ def render_maker(row, text, main, e, removed=False):
         removal = f'<p>{e(text["tree_removed"].format(name=row["name"]) + " " if removed and not reported else "")}{e(text[row["removal_note"]])}</p>'
     operation, label = ('debremo', 'remove') if reported else ('debinst', 'install')
     button = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
-    return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['note']])}</p>
-<p>{e(text['maker_how'].format(name=row['name'], maker=row['author'], place=row['place']))} {e(text[row['update_note']])}</p>
+    # a harness's own facts: its preview state, the window it serves on this computer, what leaves the computer
+    notes = ''.join(f'<p>{e(text[key])}</p>' for key in row.get('notes', []))
+    other = makers.shadowed(row)
+    if other:
+        notes += '<p>' + e(text['maker_command_shadow'].format(command=row['command'], path=other, name=row['name'])) + '</p>'
+    return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['note']])}</p>{notes}
+<p>{e(text[row.get('how', 'maker_how')].format(name=row['name'], maker=row['author'], place=makers.place(row, user)))} {e(text[row['update_note']])}</p>
 <p>{e(text[row['verify_note']])}</p>{removal}
 <p>{e(row['author'])} · {e(text[row['licence']['note']] if 'note' in row['licence'] else row['licence']['name'])}</p>{facts}{needs}
 <p>{e(status)}</p>

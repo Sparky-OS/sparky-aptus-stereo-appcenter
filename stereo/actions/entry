@@ -474,8 +474,12 @@ def announce(row, found):
         import makers
         global RELEASE
         RELEASE = makers.resolve(row, PERSON)
-        print(messages()['maker_size'].format(size=makers.human(RELEASE['size']), bytes=f"{RELEASE['size']:,}",
-                                              version=RELEASE['version'], host=RELEASE['host']), flush=True)
+        print(makers.size_text(RELEASE), flush=True)
+        if RELEASE.get('uncounted'):
+            print(messages()['maker_npm_uncounted'].format(names=', '.join(RELEASE['uncounted'])), flush=True)
+        other = makers.shadowed(row)
+        if other:
+            print(messages()['maker_command_shadow'].format(command=row['command'], path=other, name=row['name']), flush=True)
         downloads.append(dict(package=row['name'], version=RELEASE['version'], size=RELEASE['size'], source=RELEASE['source']))
     if credited_download(row):
         print(messages()['download_size'], row['size'], 'B', row['author'], row['licence'], row['documentation'], flush=True)

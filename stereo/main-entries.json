@@ -169,6 +169,137 @@
     "removal_note": "claude_code_keep"
   },
   {
+    "id": "deepseek-harness",
+    "name": "DeepSeek Harness",
+    "section": "main",
+    "page": "accessories-chatbot.html",
+    "key": "accbot",
+    "kind": "maker",
+    "maker": "npm",
+    "author": "DeepSeek",
+    "package": "@deepseek-ai/dsh",
+    "command": "dsh",
+    "place": "~/.local/lib/node_modules/@deepseek-ai/dsh, ~/.local/bin/dsh",
+    "source_page": "https://github.com/deepseek-ai/deepseek-harness",
+    "tools": [
+      "nodejs",
+      "npm",
+      "openssl"
+    ],
+    "licence": {
+      "name": "MIT",
+      "holder": "DeepSeek"
+    },
+    "how": "maker_how_npm",
+    "note": "deepseek_harness_note",
+    "notes": [
+      "deepseek_harness_preview",
+      "deepseek_harness_web",
+      "deepseek_harness_partner"
+    ],
+    "update_note": "deepseek_harness_update",
+    "verify_note": "deepseek_harness_verify",
+    "removal_note": "deepseek_harness_keep"
+  },
+  {
+    "id": "gemini-cli",
+    "name": "Gemini CLI",
+    "section": "main",
+    "page": "accessories-chatbot.html",
+    "key": "accbot",
+    "kind": "maker",
+    "maker": "npm",
+    "author": "Google",
+    "package": "@google/gemini-cli",
+    "command": "gemini",
+    "place": "~/.local/lib/node_modules/@google/gemini-cli, ~/.local/bin/gemini",
+    "source_page": "https://github.com/google-gemini/gemini-cli",
+    "tools": [
+      "nodejs",
+      "npm",
+      "openssl"
+    ],
+    "licence": {
+      "name": "Apache-2.0",
+      "holder": "Google LLC"
+    },
+    "how": "maker_how_npm",
+    "note": "gemini_cli_note",
+    "notes": [
+      "gemini_cli_partner"
+    ],
+    "update_note": "gemini_cli_update",
+    "verify_note": "gemini_cli_verify",
+    "removal_note": "gemini_cli_keep"
+  },
+  {
+    "id": "kimi-code",
+    "name": "Kimi Code CLI",
+    "section": "main",
+    "page": "accessories-chatbot.html",
+    "key": "accbot",
+    "kind": "maker",
+    "maker": "npm",
+    "author": "Moonshot AI",
+    "package": "@moonshot-ai/kimi-code",
+    "command": "kimi",
+    "place": "~/.local/lib/node_modules/@moonshot-ai/kimi-code, ~/.local/bin/kimi",
+    "source_page": "https://github.com/MoonshotAI/kimi-code",
+    "tools": [
+      "nodejs",
+      "npm",
+      "openssl",
+      "cosign"
+    ],
+    "licence": {
+      "name": "MIT",
+      "holder": "Moonshot AI"
+    },
+    "how": "maker_how_npm",
+    "provenance": "https://github.com/MoonshotAI/kimi-code",
+    "note": "kimi_code_note",
+    "notes": [
+      "kimi_code_partner"
+    ],
+    "update_note": "kimi_code_update",
+    "verify_note": "kimi_code_verify",
+    "removal_note": "kimi_code_keep"
+  },
+  {
+    "id": "qwen-code",
+    "name": "Qwen Code",
+    "section": "main",
+    "page": "accessories-chatbot.html",
+    "key": "accbot",
+    "kind": "maker",
+    "maker": "npm",
+    "author": "Qwen (Alibaba)",
+    "package": "@qwen-code/qwen-code",
+    "command": "qwen",
+    "place": "~/.local/lib/node_modules/@qwen-code/qwen-code, ~/.local/bin/qwen",
+    "source_page": "https://github.com/QwenLM/qwen-code",
+    "tools": [
+      "nodejs",
+      "npm",
+      "openssl",
+      "cosign"
+    ],
+    "licence": {
+      "name": "Apache-2.0",
+      "holder": "Qwen (Alibaba)"
+    },
+    "how": "maker_how_npm",
+    "provenance": "https://github.com/QwenLM/qwen-code",
+    "note": "qwen_code_note",
+    "notes": [
+      "qwen_code_web",
+      "qwen_code_partner"
+    ],
+    "update_note": "qwen_code_update",
+    "verify_note": "qwen_code_verify",
+    "removal_note": "qwen_code_keep"
+  },
+  {
     "id": "anthropic-agent-skills",
     "name": "Agent Skills (Anthropic)",
     "section": "main",

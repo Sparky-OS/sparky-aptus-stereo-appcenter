@@ -161,7 +161,8 @@ class Rows(unittest.TestCase):
             self.assertEqual(row['tools'], [tool])
             self.assertIn(f'aptus://accbot_{identifier}', (SOURCE / 'main' / row['page']).read_text())
             for name in ('aptus-app', 'aptus-package-install', 'aptus-package-reinstall', 'aptus-package-remove'):
-                self.assertIn('|codex|claude-code)', (SOURCE / 'main/bin' / name).read_text())
+                routed = (SOURCE / 'main/bin' / name).read_text().split('case "$1" in ', 1)[1].split(')', 1)[0].split('|')
+                self.assertLessEqual({'codex', 'claude-code'}, set(routed))
         self.assertEqual(list((SOURCE / 'vendor').glob('codex*')), [])
 
     def test_every_sentence_in_the_ten_languages_with_the_same_fields(self):

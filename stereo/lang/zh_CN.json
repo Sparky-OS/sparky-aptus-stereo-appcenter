@@ -138,7 +138,7 @@
   "maker_command_shadow": "这台电脑还有另一个名为 {command} 的程序（{path}）。安装 {name} 后，终端里的 {command} 会启动 {name}；另一个程序仍保留在 {path}。",
   "deepseek_harness_note": "DeepSeek 的 DeepSeek Harness（dsh）是一个智能体框架，可在浏览器或终端中与你一起处理代码、文件和命令（MIT）。你需要自己的 DeepSeek 账户或 API 密钥，或在其中设置的其他提供方。请运行 dsh web。",
   "deepseek_harness_preview": "DeepSeek 称其为开发者预览版：会有破坏兼容性的变更，其安全说明指出它未经过安全审计，并且可以执行其模型提出的命令。",
-  "deepseek_harness_web": "dsh web 只在这台电脑上于 http://127.0.0.1:3080 提供窗口，并在浏览器中打开；它拒绝同时在所有网络地址上监听。Stereo APTus 不启动任何东西，也不更改它的任何设置。",
+  "deepseek_harness_web": "dsh web 只在这台电脑上于 http://127.0.0.1:3080 提供窗口，并在地址中带上一次性令牌在浏览器中打开；没有该令牌时窗口会要求输入它，它不会设置自己的密码。它拒绝同时在所有网络地址上监听。Stereo APTus 不启动任何东西，也不更改它的任何设置。",
   "deepseek_harness_partner": "作为伙伴，它会把你写的内容，以及你允许它读取的文件和命令输出，发送给你选择的提供方：使用你的账户或 API 密钥的 DeepSeek（api.deepseek.com），或你添加的其他提供方或你自己的服务器。",
   "deepseek_harness_update": "DeepSeek Harness 没有自己的更新命令；npm install -g @deepseek-ai/dsh@latest 会在原位置更新它。",
   "deepseek_harness_verify": "在放置任何内容之前，软件包会按照 npm 注册表为其记录的 SHA-512 以及注册表对该记录的签名进行校验；DeepSeek 没有为它发布构建来源证明。随后 npm 会校验它带来的每个软件包的签名，并且不运行它们的任何安装脚本。",

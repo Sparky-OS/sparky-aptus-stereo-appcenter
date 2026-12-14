@@ -52,3 +52,14 @@ Nothing of Codex CLI is pinned or carried in this package.
 [Claude Code](https://code.claude.com/docs/en/setup) by Anthropic, under Anthropic's own terms (© Anthropic PBC, all rights reserved).
 The Chatbot page installs Anthropic's current release on request, for the person who asked: the release's manifest.json is checked against Anthropic's OpenPGP signature (the key whose fingerprint Anthropic's setup page names), the program against the manifest, and the verified program places itself with its own `claude install`, as Anthropic's installer has it do.
 Nothing of Claude Code is pinned or carried in this package, and nothing in it accepts Anthropic's terms or touches a sign-in.
+
+Four agent harnesses published by the makers of the models they drive, each on npm's registry under the maker's own name, are offered on the same page through the npm way of the maker kind (row 809).
+For each, the Chatbot page installs the maker's current release on request, for the person who asked, where the person's own `npm install --global` puts a package, so that the tool's own update reaches it; nothing of them is pinned or carried in this package, and nothing in it accepts a maker's terms or touches a sign-in.
+Each time, the package is checked against the SHA-512 npm's registry records for it and the registry's signature of that record, against the SLSA build provenance its maker's GitHub workflow signed where the maker publishes one, and every package npm brings with it by `npm audit signatures`, with no install script run.
+
+- [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`@deepseek-ai/dsh`) by DeepSeek and its contributors, MIT; a developer preview, as DeepSeek says, with its own [safety notice](https://github.com/deepseek-ai/deepseek-harness/blob/master/SAFETY.md) and [third-party notices](https://github.com/deepseek-ai/deepseek-harness/blob/master/THIRD_PARTY_NOTICES.md); built on Cordis by the cordiverse project.
+- [Gemini CLI](https://github.com/google-gemini/gemini-cli) (`@google/gemini-cli`) by Google LLC and its contributors, Apache-2.0.
+- [Kimi Code CLI](https://github.com/MoonshotAI/kimi-code) (`@moonshot-ai/kimi-code`) by Moonshot AI and its contributors, MIT; build provenance from MoonshotAI/kimi-code's release workflow.
+- [Qwen Code](https://github.com/QwenLM/qwen-code) (`@qwen-code/qwen-code`) by the Qwen team (Alibaba) and its contributors, Apache-2.0; build provenance from QwenLM/qwen-code's release workflow.
+
+The tree a card counts before the download is read the way npm reads it, by npm's rules for ranges ([node-semver](https://github.com/npm/node-semver), ISC) and for choosing a version ([npm-pick-manifest](https://github.com/npm/npm-pick-manifest), ISC); no code of either is carried.

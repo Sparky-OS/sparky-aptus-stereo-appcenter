@@ -36,6 +36,7 @@ import tempfile
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import BASE, messages
+import npmtree
 
 SETPRIV = '/usr/bin/setpriv'
 PYTHON = '/usr/bin/python3'
@@ -246,6 +247,57 @@ def read(url, limit, name):
         return path.read_bytes()
 
 
+ABBREVIATED = 'application/vnd.npm.install-v1+json'
+MANY = '%{urlnum}\\t%{http_code}\\t%{exitcode}\\t%header{content-range}\\t%header{retry-after}\\t%header{x-ratelimit-reset}\\n'
+
+
+def fetch_many(items, name, limit=64 << 20):
+    """Many answers from one host in one curl process (HTTP/2 shares one connection): ITEMS are (url, mode), mode 'record'
+    (a body; npm's abbreviated record when the address is a package's), 'body' (a body as it is) or 'length' (a one-byte
+    ranged GET whose Content-Range names the file's length, since the registry's HEAD answer names none). Returns
+    {url: bytes or length}. Every answer is read for what it is, as curl() reads one."""
+    results = {}
+    with tempfile.TemporaryDirectory(prefix='sparky-aptus-many-') as directory:
+        for start in range(0, len(items), 200):
+            batch = items[start:start + 200]
+            argv = [CURL[0], '--parallel', '--parallel-max', '16']
+            for index, (url, mode) in enumerate(batch):
+                argv += [*CURL[1:], '--max-time', '600', '--write-out', MANY, '--output', f'{directory}/{index}']
+                if mode == 'record':
+                    argv += ['--compressed', '--header', 'Accept: ' + ABBREVIATED, '--max-filesize', str(limit)]
+                elif mode == 'body':
+                    argv += ['--compressed', '--max-filesize', str(limit)]
+                else:
+                    argv += ['--range', '0-0']
+                argv += [url] + (['--next'] if index < len(batch) - 1 else [])
+            result = subprocess.run(argv, capture_output=True, text=True, errors='replace')
+            seen = {}
+            for line in result.stdout.splitlines():
+                fields = (line.split('\t') + [''] * 6)[:6]
+                if fields[0].isdigit():
+                    seen[int(fields[0])] = fields
+            for index, (url, mode) in enumerate(batch):
+                fields = seen.get(index)
+                host = url.split('/')[2]
+                code = int(fields[2]) if fields and fields[2].isdigit() else result.returncode or 6
+                status = int(fields[1]) if fields and fields[1].isdigit() else 0
+                if code in UNTRUSTED:
+                    raise Refused(say('maker_untrusted', name=name, host=host, code=code))
+                if status and not 200 <= status < 300:
+                    headers = {'retry-after': fields[4], 'x-ratelimit-reset': fields[5]}
+                    raise Refused(answered(url, name, status, {k: v for k, v in headers.items() if v}))
+                if code or not status:
+                    raise Refused(say('maker_offline', name=name, host=host, code=code))
+                if mode == 'length':
+                    total = fields[3].rpartition('/')[2].strip()
+                    if not total.isdigit():
+                        raise Refused(say('maker_no_size', name=name, host=host, what=url.rsplit('/', 1)[-1]))
+                    results[url] = int(total)
+                else:
+                    results[url] = Path(f'{directory}/{index}').read_bytes()
+    return results
+
+
 def digest(path, algorithm='sha256'):
     with open(path, 'rb') as stream:
         return hashlib.file_digest(stream, algorithm).hexdigest()
@@ -289,6 +341,20 @@ class Maker:
         link = self.command
         if (link.exists() or link.is_symlink()) and not (link.is_symlink() and self.owns(Path(os.readlink(link)))):
             raise Refused(say('maker_not_ours', name=self.name, path=str(link)))
+
+    @staticmethod
+    def link(path, target):
+        temporary = path.parent / f'.{path.name}.sparky-aptus.{os.getpid()}'
+        if temporary.is_symlink() or temporary.exists():
+            temporary.unlink()
+        temporary.symlink_to(target)
+        temporary.replace(path)
+
+    @staticmethod
+    def write(path, text):
+        temporary = path.parent / f'.{path.name}.sparky-aptus.{os.getpid()}'
+        temporary.write_text(text)
+        temporary.replace(path)
 
     def answer(self, version):
         """The installed tool answers --version with the version just placed."""
@@ -430,20 +496,6 @@ class Codex(Maker):
             raise Refused(say('maker_unverified', name=self.name,
                               what='Sigstore: ' + (lines[-1][:240] if lines else f'cosign exit {result.returncode}')))
 
-    @staticmethod
-    def link(path, target):
-        temporary = path.parent / f'.{path.name}.sparky-aptus.{os.getpid()}'
-        if temporary.is_symlink() or temporary.exists():
-            temporary.unlink()
-        temporary.symlink_to(target)
-        temporary.replace(path)
-
-    @staticmethod
-    def write(path, text):
-        temporary = path.parent / f'.{path.name}.sparky-aptus.{os.getpid()}'
-        temporary.write_text(text)
-        temporary.replace(path)
-
     def remove(self):
         removed = []
         if self.command.is_symlink() and self.owns(Path(os.readlink(self.command))):
@@ -567,6 +619,360 @@ class Claude(Maker):
         return removed
 
 
+def npm_name(package):
+    """A package name as the registry writes it in an address: @scope%2fname."""
+    return package.replace('/', '%2f')
+
+
+def node_version():
+    """The Node.js this computer runs, or the one apt would install now (Debian's candidate), as X.Y.Z; None for neither."""
+    if Path('/usr/bin/node').exists():
+        result = subprocess.run(['/usr/bin/node', '--version'], capture_output=True, text=True, errors='replace')
+        found = re.search(r'([0-9]+\.[0-9]+\.[0-9]+)', result.stdout)
+        if found:
+            return found[1]
+    result = subprocess.run(['/usr/bin/apt-cache', 'policy', 'nodejs'], capture_output=True, text=True, errors='replace',
+                            env=dict(os.environ, LC_ALL='C.UTF-8'))
+    found = re.search(r'Candidate:\s*(?:[0-9]+:)?([0-9]+\.[0-9]+\.[0-9]+)', result.stdout)
+    return found[1] if found else None
+
+
+class Npm(Maker):
+    """A maker that publishes its tool as a package on npm's registry, read on 2026-12-14 at each maker's repository: DeepSeek
+    Harness (`npx @deepseek-ai/dsh web`), Gemini CLI (`npm install -g @google/gemini-cli`), Qwen Code and Kimi Code CLI (each
+    also offers it so). The tool's own update installs the newest release with npm into the same place: Gemini CLI runs
+    `npm install -g @google/gemini-cli@latest` for a global npm copy (packages/cli/src/utils/installationInfo.ts), `qwen update`
+    does the same, `kimi update` names that command ("Detected install source: npm-global"). So the copy goes where the
+    person's own `npm install -g` puts a package: the prefix their ~/.npmrc names, or ~/.local, written to ~/.npmrc as npm's
+    own documentation advises for installing without the administrator (npm config set prefix, user location).
+
+    Verified before anything is placed: the package's tarball against the SHA-512 the registry records for the version, the
+    registry's ECDSA signature over that record (openssl, the key the signature names, from the registry's key list), the
+    SLSA build provenance the maker's GitHub workflow signed for that tarball where the row names the maker's repository
+    (cosign: a workflow under that repository, GitHub's issuer, the tarball's digest); then the tree npm installs, staged in
+    a private folder with no install script run, by npm's own `npm audit signatures` (every package's registry signature,
+    and its attestations where it has them). Only then is the staged package moved into the prefix and its commands linked
+    as npm links them."""
+    REGISTRY = 'https://registry.npmjs.org'
+    ISSUER = 'https://token.actions.githubusercontent.com'
+    SLSA = 'https://slsa.dev/provenance/v1'
+    SYSTEMS = {'x86_64': dict(os='linux', cpu='x64', libc='glibc'), 'aarch64': dict(os='linux', cpu='arm64', libc='glibc')}
+
+    def prefix(self):
+        """(the prefix the person's npm installs into, whether their ~/.npmrc names it); without one, ~/.local."""
+        try:
+            lines = (self.home / '.npmrc').read_text(errors='replace').splitlines()
+        except OSError:
+            lines = []
+        for line in lines:
+            key, sep, value = line.partition('=')
+            if sep and key.strip() == 'prefix':
+                value = value.strip().strip('"\'').replace('${HOME}', str(self.home)).replace('$HOME', str(self.home))
+                if value.startswith('~/'):
+                    value = str(self.home) + value[1:]
+                if value.startswith('/'):
+                    return Path(value), True
+        return self.home / '.local', False
+
+    @property
+    def package(self):
+        return self.row['package']
+
+    @property
+    def folder(self):
+        return self.prefix()[0] / 'lib' / 'node_modules' / self.package
+
+    @property
+    def command(self):
+        return self.prefix()[0] / 'bin' / self.row['command']
+
+    def owns(self, target):
+        """A command link of this way leads into the package's folder (npm writes it relative: ../lib/node_modules/...)."""
+        resolved = Path(os.path.normpath(self.command.parent / target))
+        return self.folder in resolved.parents
+
+    def system(self):
+        found = self.SYSTEMS.get(machine() or '')
+        if not found:
+            raise Refused(say('maker_missing', name=self.name, host='registry.npmjs.org', what=platform.machine()))
+        return found
+
+    def need_node(self, version, need):
+        """The maker's own Node.js requirement (engines.node of this release), against this computer's Node.js."""
+        found = node_version()
+        if need and found and not npmtree.satisfies(found, need):
+            raise Refused(say('maker_node_old', name=self.name, version=version, need=need, found=found))
+        return found
+
+    def resolve(self):
+        system = self.system()
+        tags = json.loads(read(f'{self.REGISTRY}/-/package/{npm_name(self.package)}/dist-tags', 1 << 20, self.name))
+        version = str(tags.get('latest', ''))
+        if not npmtree.VERSION.match(version):
+            raise Refused(say('maker_missing', name=self.name, host='registry.npmjs.org', what=self.package + '@latest'))
+        counted = {'requests': 1}
+
+        def records(names):
+            urls = {f'{self.REGISTRY}/{npm_name(name)}': name for name in names}
+            counted['requests'] += len(urls)
+            answers = fetch_many([(url, 'record') for url in urls], self.name)
+            return {urls[url]: json.loads(data) for url, data in answers.items()}
+
+        def detail(pairs):
+            urls = {f'{self.REGISTRY}/{npm_name(name)}/{version}': (name, version) for name, version in pairs}
+            counted['requests'] += len(urls)
+            answers = fetch_many([(url, 'body') for url in urls], self.name)
+            return {urls[url]: json.loads(data) for url, data in answers.items()}
+
+        try:
+            tree, uncounted = npmtree.resolve(self.package, version, records, system, detail)
+        except npmtree.Unsupported as error:
+            raise Refused(say('maker_missing', name=self.name, host='registry.npmjs.org', what=str(error)))
+        root = tree[0]
+        need = (root.get('engines') or {}).get('node', '')
+        node = self.need_node(version, need)
+        for manifest in tree:
+            tarball = (manifest.get('dist') or {}).get('tarball', '')
+            if not tarball.startswith(self.REGISTRY + '/'):
+                raise Refused(say('maker_unverified', name=self.name, what=f'{manifest.get("name")}: record'))
+        lengths = fetch_many([(manifest['dist']['tarball'], 'length') for manifest in tree], self.name)
+        counted['requests'] += len(lengths)
+        size = sum(lengths.values())
+        unpacked = sum(int((manifest.get('dist') or {}).get('unpackedSize') or 0) for manifest in tree)
+        dist = root['dist']
+        return dict(version=version, package=self.package, size=size, unpacked=unpacked, count=len(tree), need=need, node=node,
+                    uncounted=uncounted, requests=counted['requests'], source=dist['tarball'], host='registry.npmjs.org',
+                    files=[dict(name=dist['tarball'].rsplit('/', 1)[-1], url=dist['tarball'], size=lengths[dist['tarball']],
+                                integrity=dist.get('integrity', ''))])
+
+    def checked(self, release):
+        """A release as resolve made it: the package's own name, a version, the registry's address for its tarball."""
+        item = release['files'][0]
+        if release['package'] != self.package or not npmtree.VERSION.match(release['version']) \
+                or not item['url'].startswith(f'{self.REGISTRY}/{self.package}/-/') \
+                or not str(item.get('integrity', '')).startswith('sha512-') or not isinstance(item['size'], int):
+            raise Refused(say('maker_unverified', name=self.name, what=self.package + ': record'))
+        return release
+
+    def npm_env(self, folder):
+        """npm as the person, but with a private cache and configuration in FOLDER and npm's registry named: what is verified
+        is what npm installs, whatever the person's own ~/.npmrc points at."""
+        (folder / 'npmrc').write_text('')
+        return dict(os.environ, HOME=str(self.home), PATH='/usr/bin:/bin', npm_config_cache=str(folder / 'cache'),
+                    npm_config_userconfig=str(folder / 'npmrc'), npm_config_registry=self.REGISTRY + '/',
+                    npm_config_update_notifier='false', npm_config_fund='false', npm_config_audit='false')
+
+    def install(self, release):
+        version, item = release['version'], release['files'][0]
+        need = release.get('need', '')
+        if need and not Path('/usr/bin/node').exists():
+            raise Refused(say('maker_failed', name=self.name, why='/usr/bin/node'))
+        self.need_node(version, need)
+        self.check_free_command()
+        prefix, named = self.prefix()
+        room(self.name, self.home, release['size'] + 2 * release.get('unpacked', 0))
+        cache = self.home / '.cache'
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='sparky-aptus-', dir=cache) as directory:
+            folder = Path(directory)
+            tarball = folder / item['name']
+            curl(item['url'], tarball, item['size'], self.name)
+            import base64
+            with open(tarball, 'rb') as stream:
+                own = 'sha512-' + base64.b64encode(hashlib.file_digest(stream, 'sha512').digest()).decode()
+            # the record read again now: the signature and the provenance are checked against the registry's present answer
+            manifest = json.loads(read(f'{self.REGISTRY}/{npm_name(self.package)}/{version}', 4 << 20, self.name))
+            if own != item['integrity'] or manifest.get('dist', {}).get('integrity') != own \
+                    or manifest.get('name') != self.package or manifest.get('version') != version:
+                raise Refused(say('maker_unverified', name=self.name, what=item['name'] + ': SHA-512'))
+            how = [self.verify_registry(folder, manifest)]
+            if self.row.get('provenance'):
+                how.append(self.verify_provenance(folder, tarball, version))
+            print(say('maker_verified', name=self.name, version=version, how='; '.join(how)), flush=True)
+            stage = folder / 'stage'
+            env = self.npm_env(folder)
+            result = subprocess.run(['/usr/bin/npm', 'install', '--global', '--prefix', str(stage), '--ignore-scripts',
+                                     '--no-audit', '--no-fund', f'{self.package}@{version}'], cwd=folder, env=env,
+                                    stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=3600, errors='replace')
+            staged = stage / 'lib' / 'node_modules' / self.package
+            if result.returncode or not (staged / 'package.json').is_file():
+                lines = [line for line in (result.stderr + result.stdout).splitlines() if line.strip()]
+                raise Refused(say('maker_place_failed', name=self.name,
+                                  why=(lines[-1][-200:] if lines else f'npm exit {result.returncode}')))
+            if json.loads((staged / 'package.json').read_text()).get('version') != version:
+                raise Refused(say('maker_unverified', name=self.name, what=self.package + ': version'))
+            count = self.audit(staged, env)
+            if count + 1 != release.get('count', count + 1):
+                print(say('maker_npm_count', name=self.name, said=release['count'], count=count + 1), flush=True)
+            bins = self.bins(staged)
+            if self.row['command'] not in bins:
+                raise Refused(say('maker_unpack', name=self.name, why='bin ' + self.row['command']))
+            # place: the package's folder, then its command links, as npm makes them
+            self.folder.parent.mkdir(parents=True, exist_ok=True)
+            old = folder / 'previous'
+            if self.folder.exists():
+                shutil.move(str(self.folder), str(old))
+            shutil.move(str(staged), str(self.folder))
+            (prefix / 'bin').mkdir(parents=True, exist_ok=True)
+            for name, target in bins.items():
+                link = prefix / 'bin' / name
+                if link.is_symlink() or not link.exists():
+                    self.link(link, os.path.relpath(self.folder / target, link.parent))
+        if not named:
+            # the person's own npm global place from now on, as npm's documentation sets it (npm config set prefix)
+            npmrc = self.home / '.npmrc'
+            text = npmrc.read_text(errors='replace') if npmrc.exists() else ''
+            self.write(npmrc, text + ('' if not text or text.endswith('\n') else '\n') + f'prefix={prefix}\n')
+            print(say('maker_npm_prefix', path=str(npmrc), prefix=str(prefix)), flush=True)
+        return dict(version=version, place=str(self.folder), command=str(self.command))
+
+    def verify_registry(self, folder, manifest):
+        """The registry's signature over NAME@VERSION:INTEGRITY, with the public key whose id the signature names (the
+        registry's own key list, read now); openssl checks ECDSA P-256 with SHA-256, as npm audit signatures does."""
+        import base64
+        keys = json.loads(read(f'{self.REGISTRY}/-/npm/v1/keys', 1 << 20, self.name)).get('keys', [])
+        signed = f'{manifest["name"]}@{manifest["version"]}:{manifest["dist"]["integrity"]}'
+        (folder / 'signed').write_text(signed)
+        for signature in manifest['dist'].get('signatures', []):
+            key = next((key for key in keys if key.get('keyid') == signature.get('keyid')), None)
+            if key is None:
+                continue
+            (folder / 'key.der').write_bytes(base64.b64decode(key['key']))
+            (folder / 'signature').write_bytes(base64.b64decode(signature['sig']))
+            pem = subprocess.run(['/usr/bin/openssl', 'pkey', '-pubin', '-inform', 'DER', '-in', str(folder / 'key.der'),
+                                  '-out', str(folder / 'key.pem')], capture_output=True, text=True)
+            result = subprocess.run(['/usr/bin/openssl', 'dgst', '-sha256', '-verify', str(folder / 'key.pem'), '-signature',
+                                     str(folder / 'signature'), str(folder / 'signed')], capture_output=True, text=True)
+            if not pem.returncode and not result.returncode and 'Verified OK' in result.stdout:
+                return 'npm registry signature ' + signature['keyid']
+        raise Refused(say('maker_unverified', name=self.name, what='npm registry signature'))
+
+    def verify_provenance(self, folder, tarball, version):
+        """The SLSA provenance the maker's GitHub workflow signed for this very tarball (cosign: the bundle npm keeps, a
+        workflow under the maker's repository, GitHub's issuer, the tarball's digest in the statement)."""
+        address = f'{self.REGISTRY}/-/npm/v1/attestations/{npm_name(self.package)}@{version}'
+        path = folder / 'attestations.json'
+        try:
+            curl(address, path, 16 << 20, self.name)
+        except Refused:
+            raise Refused(say('maker_unverified', name=self.name, what='SLSA provenance: ' + address.split('/', 3)[3]))
+        bundles = [item.get('bundle') for item in json.loads(path.read_bytes()).get('attestations', [])
+                   if item.get('predicateType') == self.SLSA]
+        if not bundles:
+            raise Refused(say('maker_unverified', name=self.name, what='SLSA provenance: none'))
+        (folder / 'provenance.json').write_text(json.dumps(bundles[0]))
+        repository = self.row['provenance']
+        tuf = folder / 'sigstore'
+        tuf.mkdir()
+        result = subprocess.run(['/usr/bin/cosign', 'verify-blob-attestation', '--new-bundle-format', '--bundle',
+                                 str(folder / 'provenance.json'), '--type', 'slsaprovenance1', '--certificate-identity-regexp',
+                                 '^' + re.escape(repository) + r'/\.github/workflows/', '--certificate-oidc-issuer', self.ISSUER,
+                                 str(tarball)], env=dict(os.environ, TUF_ROOT=str(tuf)), capture_output=True, text=True,
+                                errors='replace')
+        if result.returncode or 'Verified OK' not in result.stdout + result.stderr:
+            lines = [line for line in (result.stderr + result.stdout).splitlines() if line.strip() and 'deprecated' not in line]
+            raise Refused(say('maker_unverified', name=self.name,
+                              what='SLSA provenance: ' + (lines[-1][:240] if lines else f'cosign exit {result.returncode}')))
+        return 'SLSA provenance, ' + repository
+
+    def audit(self, staged, env):
+        """npm's own check of every package it brought for the tool (their registry signatures, and attestations where
+        they have them), run in the staged package's folder; returns how many packages npm placed under it."""
+        count = packages(staged / 'node_modules')
+        if not count:
+            return 0
+        result = subprocess.run(['/usr/bin/npm', 'audit', 'signatures', '--json'], cwd=staged, env=env, stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, timeout=1800, errors='replace')
+        try:
+            answer = json.loads(result.stdout)
+        except ValueError:
+            answer = None
+        if result.returncode or not isinstance(answer, dict) or answer.get('invalid') or answer.get('missing'):
+            names = [f'{item.get("name")}@{item.get("version")}' for item in
+                     ((answer or {}).get('invalid', []) + (answer or {}).get('missing', []))] if isinstance(answer, dict) else []
+            lines = [line for line in result.stderr.splitlines() if line.strip()]
+            raise Refused(say('maker_unverified', name=self.name, what='npm audit signatures: ' +
+                              (', '.join(names[:5]) or (lines[-1][:200] if lines else f'exit {result.returncode}'))))
+        return count
+
+    @staticmethod
+    def bins(folder):
+        """The commands a package links (package.json "bin"), as {name: path inside the package}."""
+        try:
+            manifest = json.loads((folder / 'package.json').read_text())
+        except (OSError, ValueError):
+            return {}
+        found = manifest.get('bin') or {}
+        if isinstance(found, str):
+            found = {manifest['name'].rsplit('/', 1)[-1]: found}
+        return {name: os.path.normpath(path) for name, path in found.items()
+                if re.fullmatch(r'[A-Za-z0-9._-]+', name) and not os.path.normpath(path).startswith('..')}
+
+    def present(self):
+        link = self.command
+        return link.is_symlink() and self.owns(Path(os.readlink(link))) and link.exists()
+
+    def remove(self):
+        """What npm uninstall --global takes: the package's folder and the command links that lead into it."""
+        removed = []
+        for name in {*self.bins(self.folder), self.row['command']}:
+            link = self.command.parent / name
+            if link.is_symlink() and self.owns(Path(os.readlink(link))):
+                link.unlink()
+                removed.append(str(link))
+        if self.folder.is_dir():
+            shutil.rmtree(self.folder)
+            removed.append(str(self.folder))
+        return removed
+
+
+
+def packages(modules):
+    """How many packages npm placed under a node_modules folder (a scope's folder holds packages; each package may hold its
+    own node_modules)."""
+    count = 0
+    if not modules.is_dir():
+        return 0
+    for entry in sorted(modules.iterdir()):
+        if entry.name.startswith('.') or not entry.is_dir() or entry.is_symlink():
+            continue
+        for package in (sorted(entry.iterdir()) if entry.name.startswith('@') else [entry]):
+            if (package / 'package.json').is_file():
+                count += 1 + packages(package / 'node_modules')
+    return count
+
+
+def place(row, user):
+    """Where the copy goes, as the card says it: the row's place, and for the npm way the person's own npm prefix."""
+    if row.get('maker') != 'npm' or user is None:
+        return row['place']
+    maker = Npm(Path(user.pw_dir), row)
+    home = str(Path(user.pw_dir))
+
+    def short(path):
+        return '~' + str(path)[len(home):] if str(path).startswith(home + '/') else str(path)
+    return f'{short(maker.folder)}, {short(maker.command)}'
+
+
+def shadowed(row):
+    """Another program of the system with the same command name (Debian's dsh, the distributed shell, against DeepSeek
+    Harness's dsh), or None: the person's own copy comes first in their PATH, and the card says so."""
+    for folder in ('/usr/local/bin', '/usr/bin', '/bin'):
+        path = Path(folder) / row['command']
+        if path.exists() and not (folder == '/bin' and Path('/bin').resolve() == Path('/usr/bin')):
+            return str(path)
+    return None
+
+
+def size_text(release):
+    """The sentence a card and an action say before the download, read from the maker just now."""
+    if 'count' in release:
+        return say('maker_size_npm', size=human(release['size']), bytes=f"{release['size']:,}", count=release['count'],
+                   unpacked=human(release['unpacked']), version=release['version'], host=release['host'])
+    return say('maker_size', size=human(release['size']), bytes=f"{release['size']:,}", version=release['version'],
+               host=release['host'])
+
+
 def dearmor(text):
     """The binary key of an ASCII-armoured OpenPGP public key block (RFC 9580, section 6), for gpgv's --keyring."""
     import base64
@@ -583,7 +989,7 @@ def dearmor(text):
     return base64.b64decode(data, validate=True)
 
 
-MAKERS = {'codex': Codex, 'claude': Claude}
+MAKERS = {'codex': Codex, 'claude': Claude, 'npm': Npm}
 
 
 def main(argv):

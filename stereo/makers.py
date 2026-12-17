@@ -1032,6 +1032,14 @@ class Receita(Maker):
     # into the same folder (the shell's `.aptus-receita` is key=value lines, its lock `.aptus-lock`, its work folders `.aptus.*`)
     LOCK = '.aptus-lock'
     WORK = '.aptus.'
+    # what the entry placed (every path of the edition's folder, NUL-separated, written by both app centers) and the mark of a folder
+    # that holds only what is the person's after a removal
+    PLACED = '.aptus-placed'
+    KEPT = '.aptus-kept'
+    # the program's own saved options: its node in Java's file-backed preferences (read from the program: PlataformaIRPFPGD and
+    # ControladorGui.getIRPFPreferences keep CacheNILigado and CacheNIMsgInicial there). Nothing else is an option: the
+    # declarations and every other file of the program are the person's
+    OPTIONS = ('.java', '.userPrefs', 'serpro', 'ppgd', 'irpf')
 
     @property
     def base(self):
@@ -1157,8 +1165,7 @@ class Receita(Maker):
             # a work folder left by a run that was killed (a few hundred megabytes) goes first, under the lock, after the working
             # edition a two-rename swap cut between its renames left in it goes back to its place
             self.return_previous()
-            for leftover in self.base.glob(self.WORK + '*'):
-                shutil.rmtree(leftover, ignore_errors=True)
+            self.clean_work()
             # the terminal closed or SIGTERM: leave through the work folder's own cleanup
             try:
                 for number in (signal.SIGHUP, signal.SIGTERM):
@@ -1167,24 +1174,200 @@ class Receita(Maker):
                 pass
             return self._install(release)
 
-    def return_previous(self):
-        """The only thing of an earlier recovery that stays: a `previous` in a left work folder, whose year has no folder, goes
-        back to its place (and its menu entry is written again). Called under the lock, before any work folder is deleted."""
-        for work in sorted(self.base.glob(self.WORK + '*')):
-            aside = work / 'previous'
-            if aside.is_symlink() or not (aside / self.MARK).is_file():
-                continue
-            year = self.read_mark(aside).get('year', '')
-            final = self.base / f'IRPF{year}'
-            if not re.fullmatch(r'[0-9]{4}', year) or final.exists():
+    def placed(self, folder):
+        """The paths this entry placed in FOLDER (relative), or None when the list is missing or cannot be read."""
+        try:
+            data = (folder / self.PLACED).read_bytes()
+        except OSError:
+            return None
+        return {item.decode('utf-8', 'surrogateescape') for item in data.split(b'\0') if item}
+
+    def write_placed(self, folder):
+        paths = []
+        for root, dirs, files in os.walk(folder):
+            for name in dirs + files:
+                relative = os.path.relpath(os.path.join(root, name), folder)
+                if relative != self.PLACED:
+                    paths.append(relative)
+            # a link to a folder is listed and never entered
+            dirs[:] = [name for name in dirs if not os.path.islink(os.path.join(root, name))]
+        (folder / self.PLACED).write_bytes(b''.join(item.encode('utf-8', 'surrogateescape') + b'\0' for item in sorted(paths)))
+
+    def theirs(self, folder, placed):
+        """What the entry did not place: the top-most paths of FOLDER that are not in PLACED (the person's files and folders)."""
+        found = []
+        for root, dirs, files in os.walk(folder):
+            for name in sorted(dirs + files):
+                relative = os.path.relpath(os.path.join(root, name), folder)
+                if relative in (self.PLACED, self.KEPT, self.MARK) and root == str(folder):
+                    continue
+                if relative not in placed:
+                    found.append(relative)
+            dirs[:] = [name for name in dirs if os.path.relpath(os.path.join(root, name), folder) in placed
+                       and not os.path.islink(os.path.join(root, name))]
+        return found
+
+    @staticmethod
+    def same(first, second):
+        if first.is_symlink() or second.is_symlink():
+            return first.is_symlink() and second.is_symlink() and os.readlink(first) == os.readlink(second)
+        if first.is_dir() and second.is_dir():
+            names = sorted(os.listdir(first))
+            return names == sorted(os.listdir(second)) and all(Receita.same(first / name, second / name) for name in names)
+        return first.is_file() and second.is_file() and first.read_bytes() == second.read_bytes()
+
+    def put(self, source, target, conflicts):
+        """One of the person's paths into the new edition's folder, at the same place, with the same bytes (verified); where the
+        new edition has something of that name, both are kept and the person's gets '.yours' (the pair goes into CONFLICTS)."""
+        if source.is_dir() and not source.is_symlink() and target.is_dir() and not target.is_symlink():
+            for name in sorted(os.listdir(source)):
+                self.put(source / name, target / name, conflicts)
+            return
+        if not os.path.lexists(target):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if source.is_dir() and not source.is_symlink():
+                shutil.copytree(source, target, symlinks=True)
+            else:
+                shutil.copy2(source, target, follow_symlinks=False)
+        elif self.same(source, target):
+            return
+        else:
+            number, alternative = 1, target.with_name(target.name + '.yours')
+            while os.path.lexists(alternative):
+                number += 1
+                alternative = target.with_name(f'{target.name}.yours{number}')
+            if source.is_dir() and not source.is_symlink():
+                shutil.copytree(source, alternative, symlinks=True)
+            else:
+                shutil.copy2(source, alternative, follow_symlinks=False)
+            conflicts.append((target, alternative))
+            target = alternative
+        if not self.same(source, target):
+            raise OSError(5, f'the copy of {source} is not the same as the original')
+
+    def keep_theirs(self, old, new, placed):
+        """Everything in OLD that the entry did not place goes into NEW, verified; nothing is removed from OLD. Returns the
+        conflicts. Raises OSError when a copy fails, before anything was changed."""
+        conflicts = []
+        for relative in self.theirs(old, placed):
+            self.put(old / relative, new / relative, conflicts)
+        for mine, kept in conflicts:
+            print(say('receita_yours', name=self.name, mine=str(mine.relative_to(new)), kept=str(kept.relative_to(new))), flush=True)
+        return conflicts
+
+    def discard(self, edition):
+        """An edition of this entry goes: the files it placed (by its list), never anything else. What is the person's stays, with
+        its path said and a mark so that a later installation of this year keeps it; where the list is missing nothing is
+        deleted. Returns True when the folder is gone."""
+        placed = self.placed(edition)
+        if placed is None:
+            print(say('receita_no_list', name=self.name, path=str(edition)), flush=True)
+            return False
+        # files and links first, then the folders, deepest first, only the empty ones
+        for relative in sorted(placed, key=lambda item: -item.count('/')):
+            path = edition / relative
+            try:
+                if path.is_symlink() or path.is_file():
+                    path.unlink()
+                elif path.is_dir():
+                    path.rmdir()
+            except OSError:
+                pass
+        for name in (self.PLACED, self.MARK):
+            try:
+                (edition / name).unlink()
+            except OSError:
+                pass
+        try:
+            edition.rmdir()
+            return True
+        except OSError:
+            pass
+        (edition / self.KEPT).write_text('year=' + edition.name[4:] + '\n' if edition.name.startswith('IRPF') else '')
+        print(say('receita_data_stays', name=self.name, path=str(edition)), flush=True)
+        return False
+
+    def running(self):
+        """The program is open: a process of this person whose command line holds the program's own Java in this folder."""
+        mark = str(self.base) + '/IRPF'
+        for entry in Path('/proc').iterdir():
+            if not entry.name.isdigit():
                 continue
             try:
-                aside.rename(final)
+                if entry.stat().st_uid != os.geteuid():
+                    continue
+                if mark in (entry / 'cmdline').read_bytes().decode('utf-8', 'replace'):
+                    return True
             except OSError:
                 continue
-            self.menu.mkdir(parents=True, exist_ok=True)
-            self.write_menu(year, final)
-            print(say('receita_returned', name=self.name, year=year), flush=True)
+        return False
+
+    def clear_options(self):
+        """The program's saved options go (a fault kept in them goes with them); the declarations and every other data stay."""
+        node = self.home.joinpath(*self.OPTIONS)
+        if node.is_dir():
+            shutil.rmtree(node, ignore_errors=True)
+        print(say('receita_options_cleared', name=self.name, data=str(self.home / 'ProgramasRFB')), flush=True)
+
+    def return_previous(self, strict=True):
+        """Under the lock, before any work folder is deleted: an edition left in a work folder by a run that was cut off is
+        settled, and nothing of the person's is deleted.
+        - `previous` whose year has no folder goes back to its place (and its menu entry is written again);
+        - a `previous` that cannot go back, or whose year folder is not ours: an installation stops there (Kept, naming the
+          path); a removal goes on, and discards what the entry placed in it (its list), keeping the person's files;
+        - an edition (`previous`, or the old one left in the work folder by an exchange) whose year folder is one of ours is
+          stale: what is the person's in it goes into the year's folder first, then it goes (where its list is missing it stays)."""
+        for work in sorted(self.base.glob(self.WORK + '*')):
+            for aside in sorted(work.iterdir()) if work.is_dir() else []:
+                if aside.name != 'previous' and not re.fullmatch(r'IRPF[0-9]{4}', aside.name):
+                    continue
+                if aside.is_symlink() or not (aside / self.MARK).is_file():
+                    continue
+                year = self.read_mark(aside).get('year', '')
+                if not re.fullmatch(r'[0-9]{4}', year):
+                    continue
+                final = self.base / f'IRPF{year}'
+                if not os.path.lexists(final):
+                    if aside.name != 'previous':
+                        shutil.rmtree(aside, ignore_errors=True)   # a stage cut before its swap: nothing of a person's
+                        continue
+                    try:
+                        aside.rename(final)
+                    except OSError:
+                        if strict:
+                            raise Kept(say('receita_not_returned', name=self.name, year=year, path=str(aside), place=str(final)))
+                        self.discard(aside)
+                        continue
+                    self.menu.mkdir(parents=True, exist_ok=True)
+                    self.write_menu(year, final)
+                    print(say('receita_returned', name=self.name, year=year), flush=True)
+                    continue
+                ours = final.is_dir() and not final.is_symlink() and (final / self.MARK).is_file()
+                if not ours:
+                    if strict:
+                        raise Kept(say('receita_not_returned', name=self.name, year=year, path=str(aside), place=str(final)))
+                    self.discard(aside)
+                    continue
+                placed = self.placed(aside)
+                if placed is None:
+                    print(say('receita_no_list', name=self.name, path=str(aside)), flush=True)
+                    continue
+                try:
+                    self.keep_theirs(aside, final, placed)
+                except OSError:
+                    if strict:
+                        raise Kept(say('receita_not_returned', name=self.name, year=year, path=str(aside), place=str(final)))
+                    continue
+                shutil.rmtree(aside, ignore_errors=True)
+
+    def clean_work(self):
+        """The work folders that hold no edition any more go; one that still holds an edition (its list missing, a copy that
+        failed) stays, and its path was said."""
+        for leftover in self.base.glob(self.WORK + '*'):
+            if leftover.is_dir() and any(child.is_dir() and not child.is_symlink() and (child / self.MARK).is_file()
+                                         for child in leftover.iterdir()):
+                continue
+            shutil.rmtree(leftover, ignore_errors=True)
 
     @staticmethod
     def exchange(first, second):
@@ -1228,7 +1411,7 @@ class Receita(Maker):
     def _install(self, release):
         year, number, item = release['year'], release['number'], release['files'][0]
         final = self.base / f'IRPF{year}'
-        if final.exists() and not (final / self.MARK).is_file():
+        if os.path.lexists(final) and not (final / self.MARK).is_file() and not (final / self.KEPT).is_file():
             raise Refused(say('maker_not_ours', name=self.name, path=str(final)))
         self.base.mkdir(parents=True, exist_ok=True)
         room(self.name, self.home, item['size'] * self.TIMES)
@@ -1264,14 +1447,34 @@ class Receita(Maker):
             print(say('maker_verified', name=self.name, version=release['version'],
                       how=f'irpf.jar, {count} files, signed by {self.SIGNER}, certificate chain trusted by this computer; the signature\u2019s date and revocation are not checked'), flush=True)
             (stage / self.MARK).write_text(f"year={year}\nversion={number}\nsource={item['url']}\nsize={item['size']}\n")
+            self.write_placed(stage)
             # the new edition is tested where it stands, in the work folder, before it takes any place
             good, java = self.check(stage)
             if not good:
                 raise Refused(say('receita_silent', name=self.name, command=self.row['command'], why=java[-200:]))
             print(say('receita_tested', name=self.name, java=java), flush=True)
             self.menu.mkdir(parents=True, exist_ok=True)
+            reinstall = (final / self.MARK).is_file()
+            if os.path.lexists(final):
+                if self.running():
+                    raise Refused(say('receita_running', name=self.name))
+                # what the entry did not place in the earlier edition is the person's: it goes into the new one first, verified,
+                # so a failure here changes nothing; where the list of placed files is missing nothing of the old one is deleted
+                placed = self.placed(final) if reinstall else set()
+                if placed is None:
+                    print(say('receita_no_list', name=self.name, path=str(final)), flush=True)
+                    keep = True
+                else:
+                    try:
+                        self.keep_theirs(final, stage, placed)
+                    except OSError as error:
+                        raise Refused(say('maker_failed', name=self.name, why=str(error)[-300:]))
             self.swap(stage, final, folder)
+            if os.path.lexists(final / self.KEPT):
+                (final / self.KEPT).unlink()
             self.write_menu(year, final)
+            if reinstall:
+                self.clear_options()
         except Kept:
             keep = True
             raise
@@ -1320,22 +1523,27 @@ class Receita(Maker):
         return False
 
     def remove(self):
-        """Every edition this entry placed and its menu entries; the person's declarations (~/ProgramasRFB), settings and
-        the program's own records (~/.rfb, ~/.irpf, ~/.java, ~/.receitanet) are not in these places and are never read here."""
+        """Every edition this entry placed, by its list of placed files, and its menu entries, and the program's saved options.
+        What the entry did not place is the person's and stays (the declarations in ~/ProgramasRFB, the program's records and
+        any file of the person's inside the program's folder); the text says where."""
         removed = []
         if not self.base.is_dir():
             return removed
         with self.locked():
-            self.return_previous()
+            if self.running():
+                raise Refused(say('receita_running', name=self.name))
+            self.return_previous(strict=False)
             for folder in self.folders():
-                shutil.rmtree(folder)
-                removed.append(str(folder))
+                gone = self.discard(folder)
+                if gone:
+                    removed.append(str(folder))
                 entry = self.menu / f'receita-irpf{folder.name[4:]}.desktop'
                 if entry.is_file() and 'X-Sparky-APTus=receita' in entry.read_text(errors='replace'):
                     entry.unlink()
                     removed.append(str(entry))
-            for leftover in self.base.glob(self.WORK + '*'):
-                shutil.rmtree(leftover, ignore_errors=True)
+            self.clean_work()
+            if removed:
+                self.clear_options()
         return removed
 
 

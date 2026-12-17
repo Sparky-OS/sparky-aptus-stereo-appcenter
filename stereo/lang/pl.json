@@ -165,7 +165,7 @@
   "receita_how": "Stereo APTus pobiera własny instalator Receity dla najnowszego roku, jaki ona wymienia, i uruchamia go jako Ty, nie jako administrator, w Twoim katalogu domowym ({place}). Instalator przynosi własną Javę 17: do systemu nic nie jest dodawane.",
   "receita_update": "Program aktualizuje się sam z własnego rejestru aktualizacji Receity po uruchomieniu. Wydanie każdego roku to osobny katalog, więc zeszłoroczne zostaje do korekty zeznania; gdy Receita wymieni nowy rok, ta karta zaproponuje zainstalowanie go obok starego.",
   "receita_verify": "Receita nie publikuje sumy kontrolnej ani podpisu swojego instalatora, więc nie ma z czym go porównać. Sprawdzane jest: bezpieczne połączenie z własnym serwerem Receity, rozmiar, który ogłosił, a po uruchomieniu instalatora podpis Serpro na pliku startowym programu (irpf.jar), złożony certyfikatem, który GlobalSign wystawił Serpro. Pozostałe pliki programu nie mają podpisu Receity. Jeśli jakiekolwiek sprawdzenie się nie powiedzie, wszystko, co zostawił instalator, jest usuwane. Data podpisu i jego unieważnienie nie są sprawdzane.",
-  "receita_keep": "Odinstalowanie IRPF usuwa tylko własne katalogi i wpisy menu programu. Twoje zeznania i zapisy programu (ProgramasRFB, .rfb, .irpf, .receitanet i .java w katalogu domowym) pozostają nietknięte.",
+  "receita_keep": "Usunięcie IRPF kasuje pliki umieszczone przez wpis i jego pozycje menu oraz czyści zapisane opcje programu. Twoje deklaracje i wszystkie inne Twoje dane (ProgramasRFB, .rfb, .irpf, .receitanet w folderze domowym oraz każdy Twój plik zapisany w folderze programu) pozostają nietknięte; tekst po usunięciu mówi, gdzie są.",
   "receita_installed": "{name} jest zainstalowany dla Ciebie ({version}): {path}. Jest w menu aplikacji, w kategorii Biuro.",
   "receita_silent": "{name} został zainstalowany w folderze roboczym, ale własna Java programu nie uruchomiła się na tym komputerze ({why}). Nic nie zmieniono: to, co było, pozostało bez zmian.",
   "receita_page": "{name}: strona pobierania Receity ({page}) nie wymienia żadnego instalatora dla Linuksa, który dałoby się odczytać, więc nie znaleziono żadnego roku. Nic nie zainstalowano.",
@@ -175,5 +175,11 @@
   "receita_tested": "{name}: własna Java nowej wersji odpowiedziała w folderze roboczym ({java}).",
   "receita_move": "{name}: nie udało się umieścić nowej wersji na miejscu. Poprzednia wersja jest bez zmian.",
   "receita_kept_work": "{name}: nie udało się umieścić nowej wersji na miejscu ani przywrócić poprzedniej. Jest zachowana w {path}; następna instalacja ją przywróci.",
+  "receita_not_returned": "Poprzednia wersja {name} {year} jest w {path} i nie udało się jej przywrócić do {place}. Nic nie zainstalowano i nic nie usunięto; przywróć ją ręcznie albo usuń {name} i spróbuj ponownie.",
+  "receita_no_list": "Lista plików umieszczonych przez ten wpis w {path} nie istnieje lub nie da się jej odczytać, więc nic w tym folderze nie zostało usunięte. Usuń go sam, jeśli chcesz.",
+  "receita_data_stays": "Twoje pliki nadal są w {path}; folder pozostawiono bez zmian, a późniejsza instalacja tego roku zachowa je tam. Usuń je sam, gdy zechcesz.",
+  "receita_yours": "Twój plik {mine} ma nazwę pliku nowej wersji; zachowano oba, a Twój nazywa się teraz {kept}.",
+  "receita_options_cleared": "Zapisane opcje programu zostały wyczyszczone, więc zapisany w nich błąd zniknął. Twoje deklaracje i wszystkie inne Twoje dane są w {data}, nietknięte.",
+  "receita_running": "{name} jest otwarty. Zamknij go i spróbuj ponownie; nic nie zmieniono.",
   "receita_returned": "Poprzednia wersja {name} {year}, pozostawiona w folderze roboczym przez przerwane uruchomienie, wróciła na swoje miejsce."
 }

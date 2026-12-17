@@ -165,7 +165,7 @@
   "receita_how": "Stereo APTus fetches the Receita’s own installer for the newest year the Receita lists, and runs it as you, not as administrator, in your home folder ({place}). The installer brings its own Java 17: nothing is added to the system.",
   "receita_update": "The program updates itself from the Receita’s own update record when you start it. Each year’s edition is a folder of its own, so last year’s stays for a rectification; when the Receita lists a new year, this card offers to install it beside the old one.",
   "receita_verify": "The Receita publishes no checksum and no signature for its installer, so there is nothing to check it against. What is checked: the secure connection to the Receita’s own host, the size it announced, and, after the installer has run, Serpro’s signature on the program’s launcher file (irpf.jar), made with a certificate that GlobalSign issued to Serpro. The program’s other files carry no signature of the Receita’s. If a check fails, everything the installer put down is deleted. The signature’s date and revocation are not checked.",
-  "receita_keep": "Removing IRPF deletes the program’s own folders and menu entries only. Your declarations and the program’s records (ProgramasRFB, .rfb, .irpf, .receitanet and .java in your home folder) are not touched.",
+  "receita_keep": "Removing IRPF deletes the files the entry placed and its menu entries, and clears the program’s saved options. Your declarations and all other data of yours (ProgramasRFB, .rfb, .irpf, .receitanet in your home folder, and any file of yours saved inside the program’s folder) are not touched; the text after a removal says where they are.",
   "receita_installed": "{name} is installed for you ({version}): {path}. It is in your application menu, under Office.",
   "receita_silent": "{name} was installed in a work folder, but its own Java did not start on this computer ({why}). Nothing was changed: what you had is as it was.",
   "receita_page": "{name}: the Receita’s download page ({page}) lists no Linux installer that could be read, so no year was found. Nothing was installed.",
@@ -175,5 +175,11 @@
   "receita_tested": "{name}: the new edition’s own Java answered in the work folder ({java}).",
   "receita_move": "{name}: the new edition could not be moved into place. The earlier edition is as it was.",
   "receita_kept_work": "{name}: the new edition could not be moved into place, and the earlier edition could not be put back. It is kept in {path}, and the next installation puts it back.",
+  "receita_not_returned": "The earlier edition of {name} {year} is in {path} and could not be put back in {place}. Nothing was installed and nothing was deleted; put it back by hand or remove {name}, then try again.",
+  "receita_no_list": "The list of the files this entry placed in {path} is missing or cannot be read, so nothing in that folder was deleted. Delete it yourself if you want it gone.",
+  "receita_data_stays": "Files of yours are still in {path}; the folder was left as it is, and a later installation of this year keeps them there. Delete them yourself when you want them gone.",
+  "receita_yours": "A file of yours, {mine}, has the name of a file of the new edition; both are kept, and yours is now {kept}.",
+  "receita_options_cleared": "The program’s saved options were cleared, so a fault kept in them is gone. Your declarations and all other data of yours are in {data}, untouched.",
+  "receita_running": "{name} is open. Close it, then try again; nothing was changed.",
   "receita_returned": "The earlier edition of {name} {year}, left in a work folder by a run that was cut off, is back in its place."
 }

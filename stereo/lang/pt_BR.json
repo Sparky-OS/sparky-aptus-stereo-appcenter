@@ -165,7 +165,7 @@
   "receita_how": "O Stereo APTus baixa o instalador da própria Receita, do ano mais novo que ela lista, e o executa como você, não como administrador, na sua pasta pessoal ({place}). O instalador traz o seu próprio Java 17: nada é acrescentado ao sistema.",
   "receita_update": "O programa se atualiza sozinho pelo registro de atualização da própria Receita quando você o abre. A edição de cada ano é uma pasta própria, então a do ano passado continua lá para uma retificação; quando a Receita listar um ano novo, este cartão oferece instalá-lo ao lado do antigo.",
   "receita_verify": "A Receita não publica soma de verificação nem assinatura para o instalador, então não há com o que conferi-lo. O que é conferido: a conexão segura com o servidor da própria Receita, o tamanho que ele anunciou e, depois que o instalador rodou, a assinatura do Serpro no arquivo de partida do programa (irpf.jar), feita com um certificado que a GlobalSign emitiu ao Serpro. Os demais arquivos do programa não têm assinatura da Receita. Se uma conferência falhar, tudo o que o instalador colocou é apagado. A data da assinatura e a revogação do certificado não são conferidas.",
-  "receita_keep": "Remover o IRPF apaga somente as pastas e os itens de menu do próprio programa. Suas declarações e os registros do programa (ProgramasRFB, .rfb, .irpf, .receitanet e .java na sua pasta pessoal) não são tocados.",
+  "receita_keep": "Remover o IRPF apaga os arquivos que a entrada colocou e os itens de menu, e limpa as opções salvas do programa. Suas declarações e todos os outros dados seus (ProgramasRFB, .rfb, .irpf, .receitanet na sua pasta pessoal e qualquer arquivo seu salvo dentro da pasta do programa) não são tocados; o texto depois da remoção diz onde estão.",
   "receita_installed": "{name} está instalado para você ({version}): {path}. Ele está no menu de aplicativos, em Escritório.",
   "receita_silent": "{name} foi instalado em uma pasta de trabalho, mas o Java do próprio programa não iniciou neste computador ({why}). Nada foi alterado: o que você tinha continua como estava.",
   "receita_page": "{name}: a página de download da Receita ({page}) não lista nenhum instalador para Linux que se possa ler, então nenhum ano foi encontrado. Nada foi instalado.",
@@ -175,5 +175,11 @@
   "receita_tested": "{name}: o Java da edição nova respondeu na pasta de trabalho ({java}).",
   "receita_move": "{name}: a edição nova não pôde ser colocada no lugar. A edição anterior está como estava.",
   "receita_kept_work": "{name}: a edição nova não pôde ser colocada no lugar e a edição anterior não pôde ser devolvida. Ela está guardada em {path}, e a próxima instalação a devolve.",
+  "receita_not_returned": "A edição anterior de {name} {year} está em {path} e não pôde voltar para {place}. Nada foi instalado e nada foi apagado; ponha-a de volta à mão ou remova {name} e tente de novo.",
+  "receita_no_list": "A lista dos arquivos que esta entrada colocou em {path} está ausente ou não pode ser lida; por isso nada nessa pasta foi apagado. Apague-a você mesmo se quiser.",
+  "receita_data_stays": "Arquivos seus continuam em {path}; a pasta foi deixada como está, e uma instalação posterior deste ano os mantém ali. Apague-os você mesmo quando quiser.",
+  "receita_yours": "Um arquivo seu, {mine}, tem o nome de um arquivo da nova edição; os dois foram mantidos, e o seu agora é {kept}.",
+  "receita_options_cleared": "As opções salvas do programa foram limpas, então uma falha guardada nelas acabou. Suas declarações e todos os outros dados seus estão em {data}, intactos.",
+  "receita_running": "{name} está aberto. Feche-o e tente de novo; nada foi alterado.",
   "receita_returned": "A edição anterior de {name} {year}, deixada em uma pasta de trabalho por uma execução interrompida, voltou ao seu lugar."
 }

@@ -209,7 +209,7 @@ class Way(unittest.TestCase):
         self.declaration = self.home / 'ProgramasRFB' / 'IRPF2026' / 'declaracoes' / 'teste-ficticio.dec'
         self.declaration.parent.mkdir(parents=True)
         self.declaration.write_text('arquivo de teste, sem dados de pessoa alguma\n')
-        (self.home / '.rfb').mkdir()
+        (self.home / '.rfb').mkdir(exist_ok=True)
         (self.home / '.rfb' / 'registro').write_text('x')
 
     def maker(self):
@@ -414,6 +414,7 @@ class Way(unittest.TestCase):
         folder = self.home / '.local/share/receita-federal/IRPF2026'
         (folder / 'irpf.jar').write_bytes(b'the working one')
         (folder / '.working-marker').write_text('the edition that worked')
+        first.write_placed(folder)   # the marker stands for a file the entry placed (its list says so)
         entry = self.home / '.local/share/applications/receita-irpf2026.desktop'
         return folder, folder.stat().st_ino, entry, entry.read_bytes()
 
@@ -590,6 +591,185 @@ class Way(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in base.iterdir()), ['IRPF2026'])
         self.assertTrue(entry.is_file())
 
+    def test_a_previous_that_cannot_be_put_back_stops_the_install_and_is_never_deleted_but_a_removal_goes_on(self):
+        folder, inode, entry, before = self.working_edition()
+        base = self.home / '.local/share/receita-federal'
+        (base / '.aptus.killed').mkdir()
+        folder.rename(base / '.aptus.killed' / 'previous')
+        entry.unlink()
+        self.use(self.good())
+        maker = self.maker()
+        real = Path.rename
+
+        def rename(path, target):
+            if Path(path).name == 'previous':
+                raise PermissionError(13, 'refused')
+            return real(path, target)
+
+        with patch.object(Path, 'rename', rename):
+            with self.assertRaisesRegex(makers.Kept, r'\.aptus\.killed/previous.*Nothing was installed and nothing was deleted'):
+                maker.install(maker.checked(maker.resolve()))
+        self.assertTrue((base / '.aptus.killed' / 'previous' / makers.Receita.MARK).is_file())
+        self.assertFalse(folder.exists())
+        # a removal goes on: the person asked for everything to go
+        with patch.object(Path, 'rename', rename):
+            maker.remove()
+        self.assertFalse((base / '.aptus.killed').exists())
+
+    def test_a_previous_whose_year_folder_is_one_of_ours_goes_but_one_that_is_not_ours_stays(self):
+        base = self.home / '.local/share/receita-federal'
+        for year_folder_is_ours, expect_kept in ((True, False), (False, True)):
+            work = base / '.aptus.old'
+            (work / 'previous').mkdir(parents=True)
+            (work / 'previous' / makers.Receita.MARK).write_text('year=2026\nversion=1.4\n')
+            (base / 'IRPF2026').mkdir(exist_ok=True)
+            mark = base / 'IRPF2026' / makers.Receita.MARK
+            if year_folder_is_ours:
+                mark.write_text('year=2026\nversion=1.5\n')
+            elif mark.exists():
+                mark.unlink()
+            maker = self.maker()
+            if expect_kept:
+                with self.assertRaises(makers.Kept):
+                    maker.return_previous()
+                self.assertTrue((work / 'previous').is_dir())
+            else:
+                maker.return_previous()
+            shutil.rmtree(work)
+
+    def person_files(self, folder):
+        """Two files of the person's in the program's folder, one in a sub-folder, with their bytes."""
+        (folder / 'recibos').mkdir(exist_ok=True)
+        (folder / 'recibos' / 'recibo-teste.pdf').write_bytes(b'arquivo de teste, sem dados de pessoa alguma\n')
+        (folder / 'copia-teste.txt').write_bytes(b'arquivo de teste, sem dados de pessoa alguma 2\n')
+        return {'recibos/recibo-teste.pdf': b'arquivo de teste, sem dados de pessoa alguma\n',
+                'copia-teste.txt': b'arquivo de teste, sem dados de pessoa alguma 2\n'}
+
+    def assert_theirs(self, folder, files):
+        for name, data in files.items():
+            self.assertEqual((folder / name).read_bytes(), data, name)
+
+    def test_what_the_entry_did_not_place_is_the_persons_through_reinstall_removal_and_install_again(self):
+        folder, inode, entry, before = self.working_edition()
+        files = self.person_files(folder)
+        base = folder.parent
+        maker = self.maker()
+        # a reinstall: the files are in the new edition's folder, at the same place, with the same bytes
+        maker.install(maker.checked(maker.resolve()))
+        self.assert_theirs(folder, files)
+        self.assertEqual(sorted(p.name for p in base.iterdir()), ['IRPF2026'])
+        # a removal: only what was placed goes; the folder holds the person's files and says so
+        maker.remove()
+        self.assert_theirs(folder, files)
+        self.assertFalse((folder / 'irpf.jar').exists())
+        self.assertFalse((folder / maker.MARK).exists())
+        self.assertFalse(entry.exists())
+        self.assertFalse(maker.present())
+        # an installation of that year afterwards works and keeps them
+        maker.install(maker.checked(maker.resolve()))
+        self.assert_theirs(folder, files)
+        self.assertTrue((folder / 'irpf.jar').is_file())
+        self.assertFalse((folder / maker.KEPT).exists())
+
+    def test_a_file_of_the_new_editions_name_keeps_both_and_says_the_persons_name(self):
+        folder, inode, entry, before = self.working_edition()
+        maker = self.maker()
+        # a file the earlier edition's list does not name, with the name of a file the new edition brings (irpf.jar)
+        listed = maker.placed(folder) - {'irpf.jar'}
+        (folder / maker.PLACED).write_bytes(b''.join(item.encode() + b'\0' for item in sorted(listed)))
+        maker.install(maker.checked(maker.resolve()))
+        kept = folder / 'irpf.jar.yours'
+        self.assertEqual(kept.read_bytes(), b'the working one')
+        self.assertNotEqual((folder / 'irpf.jar').read_bytes(), b'the working one')
+
+    def test_with_no_list_of_placed_files_nothing_is_deleted_and_it_is_said(self):
+        folder, inode, entry, before = self.working_edition()
+        files = self.person_files(folder)
+        (folder / makers.Receita.PLACED).unlink()
+        maker = self.maker()
+        maker.remove()
+        self.assert_theirs(folder, files)
+        self.assertTrue((folder / 'irpf.jar').is_file())
+        # a reinstall: the earlier folder stays in its work folder, the new edition is in place
+        maker.install(maker.checked(maker.resolve()))
+        kept = [p for p in folder.parent.glob('.aptus.*') if (p / 'previous' / 'irpf.jar').is_file() or (p / 'IRPF2026' / 'irpf.jar').is_file()]
+        self.assertEqual(len(kept), 1)
+        self.assert_theirs(kept[0] / ('previous' if (kept[0] / 'previous').is_dir() else 'IRPF2026'), files)
+
+    def test_the_saved_options_go_with_a_reinstall_and_a_removal_but_the_declarations_and_other_data_stay(self):
+        folder, inode, entry, before = self.working_edition()
+        prefs = self.home / '.java/.userPrefs/serpro/ppgd/irpf/negocio'
+        prefs.mkdir(parents=True)
+        (prefs / 'prefs.xml').write_text('<map><entry key="CacheNILigado" value="false"/></map>')
+        other = self.home / '.java/.userPrefs/br/gov/serpro/receitanet'
+        other.mkdir(parents=True)
+        (other / 'prefs.xml').write_text('<map><entry key="diretorio" value="/x"/></map>')
+        data = self.home / 'ProgramasRFB/IRPF2026'
+        (data / 'transmitidas').mkdir(parents=True)
+        (data / 'declaracao-teste.dec').write_bytes(b'arquivo de teste, sem dados de pessoa alguma\n')
+        (self.home / '.rfb').mkdir(exist_ok=True)
+        (self.home / '.rfb/.cacheni.properties').write_text('a=b\n')
+        maker = self.maker()
+        for operation in ('install', 'remove'):
+            prefs.mkdir(parents=True, exist_ok=True)
+            (prefs / 'prefs.xml').write_text('<map><entry key="CacheNILigado" value="false"/></map>')
+            if operation == 'install':
+                maker.install(maker.checked(maker.resolve()))
+            else:
+                maker.remove()
+            self.assertFalse((self.home / '.java/.userPrefs/serpro/ppgd/irpf').exists(), operation)
+            self.assertTrue((other / 'prefs.xml').is_file(), 'shared Receitanet options are not the IRPF\'s')
+            self.assertEqual((data / 'declaracao-teste.dec').read_bytes(), b'arquivo de teste, sem dados de pessoa alguma\n')
+            self.assertEqual((self.home / '.rfb/.cacheni.properties').read_text(), 'a=b\n')
+
+    def test_a_first_installation_and_a_failed_try_leave_the_saved_options_as_they_were(self):
+        prefs = self.home / '.java/.userPrefs/serpro/ppgd/irpf'
+        prefs.mkdir(parents=True)
+        (prefs / 'prefs.xml').write_text('<map/>')
+        self.use(self.good())
+        maker = self.maker()
+        maker.install(maker.checked(maker.resolve()))     # a first installation: not a reinstall
+        self.assertTrue((prefs / 'prefs.xml').is_file())
+        self.use(self.good(java_ok=False))
+        with self.assertRaises(makers.Refused):
+            maker.install(maker.checked(maker.resolve()))   # a failed try
+        self.assertTrue((prefs / 'prefs.xml').is_file())
+
+    def test_an_open_program_stops_a_reinstall_and_a_removal_with_nothing_changed(self):
+        folder, inode, entry, before = self.working_edition()
+        maker = self.maker()
+        with patch.object(makers.Receita, 'running', return_value=True):
+            with self.assertRaisesRegex(makers.Refused, 'is open'):
+                maker.install(maker.checked(maker.resolve()))
+            with self.assertRaisesRegex(makers.Refused, 'is open'):
+                maker.remove()
+        self.assertEqual((folder / 'irpf.jar').read_bytes(), b'the working one')
+        self.assertEqual(folder.stat().st_ino, inode)
+
+    def test_a_cut_between_the_renames_with_the_persons_files_in_the_earlier_edition_is_returned_whole(self):
+        folder, inode, entry, before = self.working_edition()
+        files = self.person_files(folder)
+        base = folder.parent
+        (base / '.aptus.killed').mkdir()
+        folder.rename(base / '.aptus.killed' / 'previous')
+        entry.unlink()
+        maker = self.maker()
+        maker.install(maker.checked(maker.resolve()))
+        self.assert_theirs(folder, files)
+
+    def test_a_stale_previous_gives_the_persons_files_to_the_year_before_it_goes(self):
+        folder, inode, entry, before = self.working_edition()
+        files = self.person_files(folder)
+        stale = folder.parent / '.aptus.old' / 'previous'
+        shutil.copytree(folder, stale, symlinks=True)
+        shutil.rmtree(folder / 'recibos')
+        (folder / 'copia-teste.txt').unlink()
+        maker = self.maker()
+        maker.return_previous()
+        maker.clean_work()
+        self.assert_theirs(folder, files)
+        self.assertFalse((folder.parent / '.aptus.old').exists())
+
     def test_the_two_app_centers_share_one_record_one_lock_and_one_work_folder_name(self):
         base = self.home / '.local/share/receita-federal'
         # an edition as SparkyLinux's app center writes it: key=value lines
@@ -631,7 +811,7 @@ class Way(unittest.TestCase):
             if 'receita_note' not in data:
                 continue
             self.assertNotIn('receita_silent_kept', data, path.name)
-            for key, holes in (('receita_silent', ('{why}',)), ('receita_busy', ('{name}',)), ('receita_unchecked', ('{why}',)), ('receita_tested', ('{java}',)), ('receita_move', ('{name}',)), ('receita_kept_work', ('{path}',)), ('receita_returned', ('{year}',))):
+            for key, holes in (('receita_silent', ('{why}',)), ('receita_busy', ('{name}',)), ('receita_unchecked', ('{why}',)), ('receita_tested', ('{java}',)), ('receita_move', ('{name}',)), ('receita_kept_work', ('{path}',)), ('receita_returned', ('{year}',)), ('receita_not_returned', ('{path}', '{place}')), ('receita_no_list', ('{path}',)), ('receita_data_stays', ('{path}',)), ('receita_yours', ('{mine}', '{kept}')), ('receita_options_cleared', ('{data}',)), ('receita_running', ('{name}',))):
                 for hole in holes:
                     self.assertIn(hole, data[key], (path.name, key))
             self.assertNotIn('nobody', data['receita_note'].lower())

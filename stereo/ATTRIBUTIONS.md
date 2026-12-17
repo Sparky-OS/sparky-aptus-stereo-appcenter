@@ -63,3 +63,9 @@ Each time, the package is checked against the SHA-512 npm's registry records for
 - [Qwen Code](https://github.com/QwenLM/qwen-code) (`@qwen-code/qwen-code`) by the Qwen team (Alibaba) and its contributors, Apache-2.0; build provenance from QwenLM/qwen-code's release workflow.
 
 The tree a card counts before the download is read the way npm reads it, by npm's rules for ranges ([node-semver](https://github.com/npm/node-semver), ISC) and for choosing a version ([npm-pick-manifest](https://github.com/npm/npm-pick-manifest), ISC); no code of either is carried.
+
+[IRPF](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/download/pgd/dirpf), the Brazilian personal income tax program, is the Receita Federal's own program, made by Serpro (Serviço Federal de Processamento de Dados).
+The Receita's terms are those of its download page ("the programs developed by Serpro for the Receita Federal are the intellectual property of the Union and are licensed to the taxpayer for the purposes they are meant for"); the entry quotes them on its card and accepts nothing in the person's name.
+The entry installs the newest year's Linux installer from the Receita's own host (downloadirpf.receita.fazenda.gov.br), for the person who asked, with the installer's own unattended mode; nothing of the program is carried in this package, and nothing opens a declaration, signs in to gov.br or sends data.
+Other ways to install it were measured before this one and are credited for their ideas: the Flathub package br.gov.fazenda.receita.irpf2026 (kept by guihkx, with Fábio Rodrigues Ribeiro and Bart Piotrowski), Arch Linux's AUR package irpf (maintained by Daniel Bermond, with afterSt0rm and Márcio Sousa Rocha) and MestreLion's irpf installer (https://github.com/MestreLion/irpf), whose checksum list and per-user installation were read.
+The check of the launcher archive's signature (receitajar.py) follows what jarsigner -verify reads.

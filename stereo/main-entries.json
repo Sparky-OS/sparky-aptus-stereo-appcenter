@@ -310,5 +310,39 @@
     "page": "accessories-chatbot.html",
     "key": "accbot",
     "author": "Anthropic"
+  },
+  {
+    "id": "irpf",
+    "name": "IRPF (Receita Federal)",
+    "section": "main",
+    "page": "office-finance.html",
+    "key": "offfin",
+    "kind": "maker",
+    "maker": "receita",
+    "author": "Receita Federal, Serpro",
+    "command": "irpf",
+    "place": "~/.local/share/receita-federal",
+    "source_page": "https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/download/pgd/dirpf",
+    "signer": "SERVICO FEDERAL DE PROCESSAMENTO DE DADOS (SERPRO)",
+    "tools": [
+      "openssl",
+      "libx11-6",
+      "libxext6",
+      "libxrender1",
+      "libxtst6",
+      "libxi6",
+      "libfreetype6",
+      "libfontconfig1"
+    ],
+    "licence": {
+      "name": "Receita Federal",
+      "holder": "União (Receita Federal, Serpro)",
+      "note": "receita_licence"
+    },
+    "how": "receita_how",
+    "note": "receita_note",
+    "update_note": "receita_update",
+    "verify_note": "receita_verify",
+    "removal_note": "receita_keep"
   }
 ]

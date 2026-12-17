@@ -134,6 +134,9 @@ def installed(row, user):
     maker = MAKERS[row['maker']](Path(user.pw_dir), row)
     if not maker.present():
         return None
+    if hasattr(maker, 'report'):
+        # a program that opens a window has no --version, and starting it here would open it: its own record says what it is
+        return maker.report()
     argv, env = as_person(user, [str(maker.command), '--version'])
     try:
         result = subprocess.run(argv, env=env, cwd='/', capture_output=True, text=True, timeout=30, errors='replace')
@@ -997,7 +1000,202 @@ def dearmor(text):
     return base64.b64decode(data, validate=True)
 
 
-MAKERS = {'codex': Codex, 'claude': Claude, 'npm': Npm}
+class Receita(Maker):
+    """The Receita Federal's income tax program (IRPF), installed from the Receita's own Linux installer, read on 2026-12-17.
+    The Receita's download page lists every year's installer; the newest year's Linux file is the current one, found when the
+    person asks (nothing of it is pinned here: the year changes each March and the version several times a season). The file is
+    an install4j installer that carries its own Java 17, runs with no administrator and no terms screen (-q -dir DIR), and
+    leaves a program that updates itself from the Receita's own update record (latest.xml) and keeps the person's declarations in
+    ~/ProgramasRFB, outside its folder. A year is a folder of its own, so last year's program stays for a rectification.
+    The Receita publishes no checksum for the file, so what is checked is: the connection to the Receita's host (TLS), the size
+    its HEAD gave, and, after the installer ran, SERPRO's signature on the launcher archive irpf.jar (receitajar.py). The
+    installer runs as the person into a private folder next to the final one; on any failure all of it is removed."""
+    INDEX = 'https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/download/pgd/dirpf'
+    HOST = 'downloadirpf.receita.fazenda.gov.br'
+    LINK = re.compile(r'https://downloadirpf\.receita\.fazenda\.gov\.br/irpf/([0-9]{4})/irpf/arquivos/IRPF\1Linux-x86_64v([0-9]+(?:\.[0-9]+)*)\.(?:sh\.)?bin')
+    SIGNER = 'SERVICO FEDERAL DE PROCESSAMENTO DE DADOS (SERPRO)'
+    MARK = '.aptus-receita'
+    done = 'receita_installed'
+    silent = 'receita_silent'
+    # the installer's own files and the program's, about three times the download (measured: 110 MB file, 150 MB installed)
+    TIMES = 3
+
+    @property
+    def base(self):
+        return self.home / '.local' / 'share' / 'receita-federal'
+
+    @property
+    def menu(self):
+        return self.home / '.local' / 'share' / 'applications'
+
+    def folders(self):
+        """The editions this entry placed: folders IRPFyyyy holding its mark, newest year first."""
+        found = []
+        if self.base.is_dir():
+            for folder in sorted(self.base.iterdir(), reverse=True):
+                if re.fullmatch(r'IRPF[0-9]{4}', folder.name) and folder.is_dir() and not folder.is_symlink() \
+                        and (folder / self.MARK).is_file():
+                    found.append(folder)
+        return found
+
+    @property
+    def command(self):
+        folders = self.folders()
+        return (folders[0] / folders[0].name) if folders else self.base / 'IRPF'
+
+    def present(self):
+        return any((folder / folder.name).is_file() for folder in self.folders())
+
+    def years(self):
+        return [folder.name[4:] for folder in self.folders()]
+
+    def report(self):
+        """What the newest placed edition says it is, from the mark the entry wrote: 'IRPF 2026 1.5'."""
+        folder = self.folders()[0]
+        try:
+            mark = json.loads((folder / self.MARK).read_text())
+            return f'IRPF {mark["year"]} {mark["version"]}'
+        except (OSError, ValueError, KeyError):
+            return f'IRPF {folder.name[4:]}'
+
+    def owns(self, target):
+        return any(Path(target) == folder / folder.name for folder in self.folders())
+
+    def resolve(self):
+        if machine() != 'x86_64':
+            raise Refused(say('maker_missing', name=self.name, host=self.HOST, what=platform.machine()))
+        page = read(self.INDEX, 16 << 20, self.name).decode('utf-8', 'replace')
+        found = {(int(m[1]), tuple(int(n) for n in m[2].split('.'))): m[0] for m in self.LINK.finditer(page)}
+        if not found:
+            raise Refused(say('receita_page', name=self.name, page=self.INDEX))
+        year, numbers = max(found)
+        url = found[(year, numbers)]
+        version = '.'.join(map(str, numbers))
+        size = length(url, self.name)
+        return dict(version=f'{version} (IRPF {year})', number=version, year=str(year), files=[dict(name=url.rsplit('/', 1)[-1], url=url, size=size)],
+                    size=size, source=url, host=self.HOST)
+
+    def checked(self, release):
+        match = self.LINK.fullmatch(str(release['files'][0]['url'])) if len(release.get('files', [])) == 1 else None
+        if not match or match[1] != release['year'] or match[2] != release['number'] or not isinstance(release['files'][0]['size'], int):
+            raise Refused(say('maker_unverified', name=self.name, what='the Receita’s address'))
+        return release
+
+    def newer(self, release):
+        """The Receita now offers a year this person has not got."""
+        return release['year'] not in self.years()
+
+    def install(self, release):
+        existed = self.base.is_dir()
+        try:
+            return self._install(release)
+        except BaseException:
+            # a folder made only for this try, and left empty by its failure, goes again
+            if not existed and self.base.is_dir() and not any(self.base.iterdir()):
+                self.base.rmdir()
+            raise
+
+    def _install(self, release):
+        year, number, item = release['year'], release['number'], release['files'][0]
+        final = self.base / f'IRPF{year}'
+        if final.exists() and not (final / self.MARK).is_file():
+            raise Refused(say('maker_not_ours', name=self.name, path=str(final)))
+        self.base.mkdir(parents=True, exist_ok=True)
+        room(self.name, self.home, item['size'] * self.TIMES)
+        with tempfile.TemporaryDirectory(prefix='.sparky-aptus.', dir=self.base) as directory:
+            folder = Path(directory)
+            installer = folder / item['name']
+            curl(item['url'], installer, item['size'], self.name)
+            if installer.stat().st_size != item['size']:
+                raise Refused(say('maker_unverified', name=self.name, what=item['name'] + ': size'))
+            stage = folder / f'IRPF{year}'
+            # the installer's own unattended mode: no window, no terms screen, a folder of the person's own, no administrator
+            env = {key: value for key, value in os.environ.items() if key in KEEP or key in ('HOME', 'USER', 'LOGNAME', 'PATH')}
+            env['TMPDIR'] = str(folder)
+            try:
+                result = subprocess.run(['/bin/sh', str(installer), '-q', '-dir', str(stage)], env=env, cwd=str(folder),
+                                        stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace', timeout=900)
+            except subprocess.TimeoutExpired:
+                raise Refused(say('maker_place_failed', name=self.name, why='900 s'))
+            if result.returncode or not (stage / f'IRPF{year}').is_file() or not (stage / 'irpf.jar').is_file():
+                # the installer's own last two lines (its first line only names the folder), in its own words
+                lines = [line.strip() for line in (result.stderr + result.stdout).splitlines() if line.strip()]
+                why = ' '.join(lines[-2:])[:240] or f'exit {result.returncode}'
+                raise Refused(say('maker_place_failed', name=self.name, why=why))
+            try:
+                import receitajar
+                subject, count = receitajar.verify(stage / 'irpf.jar', self.SIGNER)
+            except (receitajar.Unsigned, OSError, ValueError) as error:
+                raise Refused(say('maker_unverified', name=self.name, what='irpf.jar: ' + str(error)[:240]))
+            print(say('maker_verified', name=self.name, version=release['version'],
+                      how=f'irpf.jar, {count} files, signed by {self.SIGNER}, certificate chain trusted by this computer'), flush=True)
+            (stage / self.MARK).write_text(json.dumps(dict(year=year, version=number, source=item['url'], size=item['size'])) + '\n')
+            self.menu.mkdir(parents=True, exist_ok=True)
+            old = folder / 'previous'
+            if final.exists():
+                final.rename(old)
+            stage.rename(final)
+            self.write_menu(year, final)
+            if old.exists():
+                shutil.rmtree(old)
+        return dict(version=release['version'], place=str(final), command=str(final / f'IRPF{year}'))
+
+    def write_menu(self, year, final):
+        """The program's own launcher and icon (the installer's), in a menu entry of the person's own."""
+        wm = ''
+        for source in sorted((final / '.install4j').glob(f'install4j_*-IRPF{year}.desktop')):
+            wm = next((line for line in source.read_text(errors='replace').splitlines() if line.startswith('StartupWMClass=')), '')
+        lines = ['[Desktop Entry]', 'Type=Application', f'Name=IRPF {year}', 'Comment=Receita Federal',
+                 f'Exec="{final}/IRPF{year}"', f'Icon={final}/.install4j/IRPF{year}.png', 'Categories=Office;Finance;', wm,
+                 'X-Sparky-APTus=receita']
+        self.write(self.menu / f'receita-irpf{year}.desktop', '\n'.join(line for line in lines if line) + '\n')
+
+    def answer(self, version):
+        """The program's own Java starts, and the libraries its window needs are on this computer."""
+        folder = self.folders()[0]
+        env = {'PATH': '/usr/bin:/bin', 'HOME': str(self.home)}
+        try:
+            java = subprocess.run([str(folder / 'jre' / 'bin' / 'java'), '-Djava.awt.headless=true', '-version'], capture_output=True, text=True,
+                                  timeout=60, stdin=subprocess.DEVNULL, errors='replace', env=env)
+            text = ' '.join((java.stderr or java.stdout).split())
+            if java.returncode:
+                return False, text or f'exit {java.returncode}'
+            ldd = subprocess.run(['/usr/bin/ldd', str(folder / 'jre' / 'lib' / 'libawt_xawt.so')], capture_output=True, text=True,
+                                 timeout=60, errors='replace', env=dict(env, LD_LIBRARY_PATH=f'{folder}/jre/lib/server:{folder}/jre/lib'))
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return False, str(error)
+        absent = sorted({line.split()[0] for line in ldd.stdout.splitlines() if 'not found' in line})
+        if absent:
+            return False, 'missing: ' + ', '.join(absent)
+        return True, self.report()
+
+    def undo(self, result):
+        """Only the edition just placed goes again when its first answer fails; an earlier year stays."""
+        folder = Path(result['place'])
+        shutil.rmtree(folder, ignore_errors=True)
+        entry = self.menu / f'receita-irpf{folder.name[4:]}.desktop'
+        if entry.is_file() and 'X-Sparky-APTus=receita' in entry.read_text(errors='replace'):
+            entry.unlink()
+
+    def remove(self):
+        """Every edition this entry placed and its menu entries; the person's declarations (~/ProgramasRFB), settings and
+        the program's own records (~/.rfb, ~/.irpf, ~/.java, ~/.receitanet) are not in these places and are never read here."""
+        removed = []
+        for folder in self.folders():
+            shutil.rmtree(folder)
+            removed.append(str(folder))
+            entry = self.menu / f'receita-irpf{folder.name[4:]}.desktop'
+            if entry.is_file() and 'X-Sparky-APTus=receita' in entry.read_text(errors='replace'):
+                entry.unlink()
+                removed.append(str(entry))
+        for leftover in self.base.glob('.sparky-aptus.*') if self.base.is_dir() else []:
+            shutil.rmtree(leftover, ignore_errors=True)
+        if self.base.is_dir() and not any(self.base.iterdir()):
+            self.base.rmdir()
+        return removed
+
+
+MAKERS = {'codex': Codex, 'claude': Claude, 'npm': Npm, 'receita': Receita}
 
 
 def main(argv):
@@ -1014,10 +1212,10 @@ def main(argv):
             result = maker.install(maker.checked(json.loads(sys.stdin.read())))
             good, answer = maker.answer(result['version'])
             if not good:
-                maker.remove()
-                raise Refused(say('maker_silent', name=row['name'], command=row['command'], why=answer[-200:]))
+                getattr(maker, 'undo', lambda _: maker.remove())(result)
+                raise Refused(say(getattr(maker, 'silent', 'maker_silent'), name=row['name'], command=row['command'], why=answer[-200:]))
             result['answer'] = answer
-            print(say('maker_installed', name=row['name'], version=answer, path=str(maker.command)), flush=True)
+            print(say(getattr(maker, 'done', 'maker_installed'), name=row['name'], version=answer, path=str(maker.command)), flush=True)
         elif argv[1] == 'remove':
             result = dict(removed=maker.remove())
         else:

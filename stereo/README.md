@@ -76,6 +76,18 @@ Each failure is said in the person's language and leaves nothing of the tool: no
 The action carries the person to the engine's command as `--person UID`, so a repair from the one engine installs for the same person.
 The page link is `aptus://accbot_codex` and `aptus://accbot_claude-code` in tree 9's Accessories, Chatbot.
 
+## The Receita's yearly program (`maker: receita`, 0.1.28, row 892): IRPF, and the programs that follow it
+
+The Receita Federal's programs are yearly: a new edition each March, corrections inside the season, and the program updates itself from the Receita's own record (latest.xml).
+So, as for the other makers, nothing of the program is pinned here: no year, version, size or checksum.
+When the card opens, the person's side reads the Receita's own download page (`source_page` of the row), takes the newest year's Linux file (`IRPF<year>Linux-x86_64v<version>.sh.bin`, or `.bin` before 2023) on the Receita's download host and asks that host for its size (a HEAD).
+Install, as the person, never as root: the file is fetched within that size into a private folder beside the place, run with its own unattended mode (`-q -dir`, which shows no window and no terms screen; the installer brings its own Java 17, so no Java is installed), and checked: SERPRO's signature on the launcher archive `irpf.jar` (receitajar.py: the PKCS#7 chains to a root the computer trusts, its subject is SERPRO, every digest of the manifest and the signature file matches, and no file is outside the signature).
+The Receita publishes no checksum for the installer and signs only that archive; the card says so, and a failure of any step deletes everything the installer put down.
+Then the folder `~/.local/share/receita-federal/IRPF<year>` and the menu entry `receita-irpf<year>.desktop` are in place, and the program's own Java is asked `-version` and its window's libraries are looked up.
+A year is a folder of its own: this year's edition beside last year's, which stays for a rectification; the card of an installed program asks the Receita and, when it lists a year the person lacks, says so and offers Install again.
+Uninstall takes every folder and menu entry this entry placed (a folder that carries no mark of this entry is never taken) and nothing else: the declarations (`~/ProgramasRFB`) and the program's records (`~/.rfb`, `~/.irpf`, `~/.receitanet`, `~/.java`) are never read or touched.
+The next of the Receita's programs (GCAP, the rural activity ledger, ITR) is a row, a page link and the strings; the way is `Receita`'s `INDEX`, `LINK` and name of the launcher.
+
 ## Tests
 
 `python3 tests/entries.py`, `tools.py`, `displaycal.py`, `zram.py`, `pjeoffice.py` and `store.py` run with no package manager and no network; run them where python3-apt is installed (a container).

@@ -172,5 +172,8 @@
   "receita_newer": "稅務局現在列出的 {name} 年度比您已有的更新。「安裝」會將其新增到舊版本旁邊；「解除安裝」會刪除此項目安裝的所有年度。",
   "receita_busy": "{name} 的另一個安裝或移除正在為您進行，因此未作任何變更。請等它結束後再試。",
   "receita_unchecked": "無法在這台電腦上檢查 {name} 程式檔案的簽章（{why}）。這並不表示檔案有問題。未安裝任何內容。",
-  "receita_tested": "{name}：新版本內建的 Java 已在工作資料夾中回應（{java}）。"
+  "receita_tested": "{name}：新版本內建的 Java 已在工作資料夾中回應（{java}）。",
+  "receita_move": "{name}：新版本無法放到位。原有版本保持原樣。",
+  "receita_kept_work": "{name}：新版本無法放到位，原有版本也無法放回。它保存在 {path}，下一次安裝會把它放回。",
+  "receita_returned": "被中斷的執行遺留在工作資料夾中的 {name} {year} 原有版本已放回原位。"
 }

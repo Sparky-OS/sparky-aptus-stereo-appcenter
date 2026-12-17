@@ -172,5 +172,8 @@
   "receita_newer": "A Receita agora lista um ano de {name} mais novo que o seu. Instalar o coloca ao lado do antigo; Desinstalar remove todos os anos que esta entrada instalou.",
   "receita_busy": "Outra instalação ou remoção de {name} está em andamento para você, então nada foi alterado. Espere terminar e tente de novo.",
   "receita_unchecked": "A assinatura do arquivo do programa {name} não pôde ser conferida neste computador ({why}). Isso não diz nada sobre o arquivo. Nada foi instalado.",
-  "receita_tested": "{name}: o Java da edição nova respondeu na pasta de trabalho ({java})."
+  "receita_tested": "{name}: o Java da edição nova respondeu na pasta de trabalho ({java}).",
+  "receita_move": "{name}: a edição nova não pôde ser colocada no lugar. A edição anterior está como estava.",
+  "receita_kept_work": "{name}: a edição nova não pôde ser colocada no lugar e a edição anterior não pôde ser devolvida. Ela está guardada em {path}, e a próxima instalação a devolve.",
+  "receita_returned": "A edição anterior de {name} {year}, deixada em uma pasta de trabalho por uma execução interrompida, voltou ao seu lugar."
 }

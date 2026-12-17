@@ -172,5 +172,8 @@
   "receita_newer": "Receita wymienia teraz nowszy rok programu {name} niż Twój. Instalacja dodaje go obok starego; Odinstalowanie usuwa wszystkie lata zainstalowane przez ten wpis.",
   "receita_busy": "Trwa inna instalacja lub usuwanie {name} dla Ciebie, więc nic nie zmieniono. Poczekaj, aż się skończy, i spróbuj ponownie.",
   "receita_unchecked": "Nie można było sprawdzić na tym komputerze podpisu pliku programu {name} ({why}). To nic nie mówi o pliku. Nic nie zainstalowano.",
-  "receita_tested": "{name}: własna Java nowej wersji odpowiedziała w folderze roboczym ({java})."
+  "receita_tested": "{name}: własna Java nowej wersji odpowiedziała w folderze roboczym ({java}).",
+  "receita_move": "{name}: nie udało się umieścić nowej wersji na miejscu. Poprzednia wersja jest bez zmian.",
+  "receita_kept_work": "{name}: nie udało się umieścić nowej wersji na miejscu ani przywrócić poprzedniej. Jest zachowana w {path}; następna instalacja ją przywróci.",
+  "receita_returned": "Poprzednia wersja {name} {year}, pozostawiona w folderze roboczym przez przerwane uruchomienie, wróciła na swoje miejsce."
 }

@@ -61,6 +61,10 @@ class Refused(RuntimeError):
     """The entry did not install or remove the tool; the text says what failed, why and what to do, in the person's language."""
 
 
+class Kept(Refused):
+    """A refusal after which the work folder stays, because the person's earlier edition is in it (the text names the path)."""
+
+
 def say(key, **fields):
     return messages()[key].format(**fields)
 
@@ -1024,7 +1028,10 @@ class Receita(Maker):
     # the installer's own files and the program's, about three times the download (measured: 110 MB file, 150 MB installed)
     TIMES = 3
 
-    LOCK = '.sparky-aptus-lock'
+    # one record, one lock and one work-folder name with SparkyLinux's own app center, which this package depends on: both install
+    # into the same folder (the shell's `.aptus-receita` is key=value lines, its lock `.aptus-lock`, its work folders `.aptus.*`)
+    LOCK = '.aptus-lock'
+    WORK = '.aptus.'
 
     @property
     def base(self):
@@ -1058,11 +1065,24 @@ class Receita(Maker):
     def report(self):
         """What the newest placed edition says it is, from the mark the entry wrote: 'IRPF 2026 1.5'."""
         folder = self.folders()[0]
+        mark = self.read_mark(folder)
         try:
-            mark = json.loads((folder / self.MARK).read_text())
             return f'IRPF {mark["year"]} {mark["version"]}'
-        except (OSError, ValueError, KeyError):
+        except KeyError:
             return f'IRPF {folder.name[4:]}'
+
+    @staticmethod
+    def read_mark(folder):
+        """The record both app centers write: key=value lines (year, version, source, size). Read as text, never run."""
+        found = {}
+        try:
+            for line in (folder / Receita.MARK).read_text(errors='replace').splitlines():
+                key, _, value = line.partition('=')
+                if key in ('year', 'version', 'source', 'size'):
+                    found[key] = value.strip()
+        except OSError:
+            pass
+        return found
 
     def owns(self, target):
         return any(Path(target) == folder / folder.name for folder in self.folders())
@@ -1134,8 +1154,10 @@ class Receita(Maker):
 
     def install(self, release):
         with self.locked():
-            # a work folder left by a run that was killed (a few hundred megabytes) goes first, under the lock
-            for leftover in self.base.glob('.sparky-aptus.*'):
+            # a work folder left by a run that was killed (a few hundred megabytes) goes first, under the lock, after the working
+            # edition a two-rename swap cut between its renames left in it goes back to its place
+            self.return_previous()
+            for leftover in self.base.glob(self.WORK + '*'):
                 shutil.rmtree(leftover, ignore_errors=True)
             # the terminal closed or SIGTERM: leave through the work folder's own cleanup
             try:
@@ -1144,6 +1166,25 @@ class Receita(Maker):
             except ValueError:
                 pass
             return self._install(release)
+
+    def return_previous(self):
+        """The only thing of an earlier recovery that stays: a `previous` in a left work folder, whose year has no folder, goes
+        back to its place (and its menu entry is written again). Called under the lock, before any work folder is deleted."""
+        for work in sorted(self.base.glob(self.WORK + '*')):
+            aside = work / 'previous'
+            if aside.is_symlink() or not (aside / self.MARK).is_file():
+                continue
+            year = self.read_mark(aside).get('year', '')
+            final = self.base / f'IRPF{year}'
+            if not re.fullmatch(r'[0-9]{4}', year) or final.exists():
+                continue
+            try:
+                aside.rename(final)
+            except OSError:
+                continue
+            self.menu.mkdir(parents=True, exist_ok=True)
+            self.write_menu(year, final)
+            print(say('receita_returned', name=self.name, year=year), flush=True)
 
     @staticmethod
     def exchange(first, second):
@@ -1168,12 +1209,18 @@ class Receita(Maker):
             pass
         held = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGHUP, signal.SIGINT, signal.SIGTERM})
         try:
-            final.rename(folder / 'previous')
+            try:
+                final.rename(folder / 'previous')
+            except OSError:
+                raise Refused(say('receita_move', name=self.name))
             try:
                 stage.rename(final)
             except OSError:
-                (folder / 'previous').rename(final)
-                raise
+                try:
+                    (folder / 'previous').rename(final)
+                except OSError:
+                    raise Kept(say('receita_kept_work', name=self.name, path=str(folder / 'previous')))
+                raise Refused(say('receita_move', name=self.name))
         finally:
             signal.pthread_sigmask(signal.SIG_SETMASK, held)
         return 'renamed'
@@ -1185,7 +1232,9 @@ class Receita(Maker):
             raise Refused(say('maker_not_ours', name=self.name, path=str(final)))
         self.base.mkdir(parents=True, exist_ok=True)
         room(self.name, self.home, item['size'] * self.TIMES)
-        with tempfile.TemporaryDirectory(prefix='.sparky-aptus.', dir=self.base) as directory:
+        directory = tempfile.mkdtemp(prefix=self.WORK, dir=self.base)
+        keep = False
+        try:
             folder = Path(directory)
             installer = folder / item['name']
             curl(item['url'], installer, item['size'], self.name)
@@ -1214,7 +1263,7 @@ class Receita(Maker):
                 raise Refused(say('maker_unverified', name=self.name, what='irpf.jar: ' + str(error)[:240]))
             print(say('maker_verified', name=self.name, version=release['version'],
                       how=f'irpf.jar, {count} files, signed by {self.SIGNER}, certificate chain trusted by this computer; the signature\u2019s date and revocation are not checked'), flush=True)
-            (stage / self.MARK).write_text(json.dumps(dict(year=year, version=number, source=item['url'], size=item['size'])) + '\n')
+            (stage / self.MARK).write_text(f"year={year}\nversion={number}\nsource={item['url']}\nsize={item['size']}\n")
             # the new edition is tested where it stands, in the work folder, before it takes any place
             good, java = self.check(stage)
             if not good:
@@ -1223,6 +1272,12 @@ class Receita(Maker):
             self.menu.mkdir(parents=True, exist_ok=True)
             self.swap(stage, final, folder)
             self.write_menu(year, final)
+        except Kept:
+            keep = True
+            raise
+        finally:
+            if not keep:
+                shutil.rmtree(directory, ignore_errors=True)
         return dict(version=release['version'], place=str(final), command=str(final / f'IRPF{year}'))
 
     def write_menu(self, year, final):
@@ -1271,6 +1326,7 @@ class Receita(Maker):
         if not self.base.is_dir():
             return removed
         with self.locked():
+            self.return_previous()
             for folder in self.folders():
                 shutil.rmtree(folder)
                 removed.append(str(folder))
@@ -1278,7 +1334,7 @@ class Receita(Maker):
                 if entry.is_file() and 'X-Sparky-APTus=receita' in entry.read_text(errors='replace'):
                     entry.unlink()
                     removed.append(str(entry))
-            for leftover in self.base.glob('.sparky-aptus.*'):
+            for leftover in self.base.glob(self.WORK + '*'):
                 shutil.rmtree(leftover, ignore_errors=True)
         return removed
 

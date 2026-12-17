@@ -172,5 +172,8 @@
   "receita_newer": "Die Receita listet jetzt ein neueres Jahr von {name} als das, das Sie haben. Installieren fügt es neben dem alten hinzu; Deinstallieren entfernt alle Jahre, die dieser Eintrag installiert hat.",
   "receita_busy": "Eine andere Installation oder Entfernung von {name} läuft für Sie, daher wurde nichts geändert. Warten Sie, bis sie fertig ist, und versuchen Sie es erneut.",
   "receita_unchecked": "Die Signatur der Programmdatei von {name} konnte auf diesem Computer nicht geprüft werden ({why}). Das sagt nichts über die Datei aus. Nichts wurde installiert.",
-  "receita_tested": "{name}: Das eigene Java der neuen Ausgabe hat im Arbeitsordner geantwortet ({java})."
+  "receita_tested": "{name}: Das eigene Java der neuen Ausgabe hat im Arbeitsordner geantwortet ({java}).",
+  "receita_move": "{name}: Die neue Ausgabe konnte nicht an ihren Platz gebracht werden. Die frühere Ausgabe ist unverändert.",
+  "receita_kept_work": "{name}: Die neue Ausgabe konnte nicht an ihren Platz gebracht werden, und die frühere Ausgabe konnte nicht zurückgelegt werden. Sie liegt in {path}; die nächste Installation legt sie zurück.",
+  "receita_returned": "Die frühere Ausgabe von {name} {year}, die ein abgebrochener Lauf in einem Arbeitsordner zurückließ, ist wieder an ihrem Platz."
 }

@@ -149,7 +149,7 @@ PAGE = '''<html><a href="https://downloadirpf.receita.fazenda.gov.br/irpf/2026/i
 <a href="https://downloadirpf.receita.fazenda.gov.br/irpf/2022/irpf/arquivos/IRPF2022Linux-x86_64v2.3.bin">2022</a></html>'''
 
 
-def installer(jar, exit_code=0, java_ok=True):
+def installer(jar, exit_code=0, java_ok=True, child=None):
     """The Receita's installer as a shell script: -q -dir DIR places the launcher, irpf.jar, a bundled Java and the .install4j folder."""
     jar_file = Path(tempfile.mkdtemp(prefix='irpf-fixture-')) / 'irpf.jar'
     jar_file.write_bytes(jar)
@@ -164,6 +164,7 @@ printf '#!/bin/sh\\n./jre/bin/java -jar irpf.jar\\n' > "$dir/IRPF$year"; chmod +
 printf '#!/bin/sh\\n{'echo "java 17" >&2' if java_ok else 'exit 7'}\\n' > "$dir/jre/bin/java"; chmod +x "$dir/jre/bin/java"
 printf '[Desktop Entry]\\nStartupWMClass=install4j-test\\n' > "$dir/.install4j/install4j_x-IRPF$year.desktop"
 echo icon > "$dir/.install4j/IRPF$year.png"
+{f'sleep 25 > /dev/null 2>&1 < /dev/null & echo $! > {child}' if child else ''}
 exit {exit_code}
 '''.encode()
 
@@ -293,8 +294,9 @@ class Way(unittest.TestCase):
         folder = self.home / '.local/share/receita-federal/IRPF2026'
         self.assertEqual(result['place'], str(folder))
         self.assertTrue((folder / 'IRPF2026').is_file() and (folder / 'irpf.jar').is_file() and (folder / '.aptus-receita').is_file())
-        mark = json.loads((folder / '.aptus-receita').read_text())
-        self.assertEqual((mark['year'], mark['version']), ('2026', '1.5'))
+        # the record is the one SparkyLinux's app center writes: key=value lines, read as text and never run
+        self.assertEqual((folder / '.aptus-receita').read_text().splitlines()[:2], ['year=2026', 'version=1.5'])
+        self.assertEqual(maker.read_mark(folder)['version'], '1.5')
         menu = (self.home / '.local/share/applications/receita-irpf2026.desktop').read_text()
         self.assertIn(f'Exec="{folder}/IRPF2026"', menu)
         self.assertIn('StartupWMClass=install4j-test', menu)
@@ -452,7 +454,7 @@ class Way(unittest.TestCase):
                 raise OSError(5, 'the second rename failed')
             return real(path, target)
         with patch.object(makers.Receita, 'exchange', side_effect=OSError(22, 'not supported')):
-            with patch.object(Path, 'rename', refuse), self.assertRaises(OSError):
+            with patch.object(Path, 'rename', refuse), self.assertRaises(makers.Refused):
                 maker.install(maker.checked(maker.resolve()))
             self.assertEqual(folder.stat().st_ino, inode, 'the old edition went back')
             self.assertEqual((folder / 'irpf.jar').read_bytes(), b'the working one')
@@ -466,25 +468,23 @@ class Way(unittest.TestCase):
         folder, inode, entry, before = self.working_edition()
         self.use(self.good())
         maker = self.maker()
-        directory = makers.tempfile.TemporaryDirectory
+        real = shutil.rmtree
 
-        real = directory.cleanup
-
-        def cut(this):
-            if not Path(this.name).name.startswith('.sparky-aptus.'):
-                return real(this)
+        def cut(path, *args, **kwargs):
             # the work folder holds the old edition: half of it is deleted, then the process is cut
-            shutil.rmtree(Path(this.name) / 'IRPF2026' / 'jre', ignore_errors=True)
-            raise KeyboardInterrupt
+            if Path(path).name.startswith('.aptus.'):
+                real(Path(path) / 'IRPF2026' / 'jre', ignore_errors=True)
+                raise KeyboardInterrupt
+            return real(path, *args, **kwargs)
         release = maker.checked(maker.resolve())
-        with patch.object(directory, 'cleanup', cut), self.assertRaises(KeyboardInterrupt):
+        with patch.object(makers.shutil, 'rmtree', cut), self.assertRaises(KeyboardInterrupt):
             maker.install(release)
         self.assertNotEqual((folder / 'irpf.jar').read_bytes(), b'the working one', 'the new edition is the one in place')
         self.assertTrue((folder / 'jre' / 'bin' / 'java').is_file())
         self.assertEqual(self.maker().answer('1.5'), (True, 'IRPF 2026 1.5'))
         # the half-deleted old edition is only a leftover work folder, deleted by the next install under the lock
-        left = [p.name for p in (self.home / '.local/share/receita-federal').glob('.sparky-aptus.*')]
-        self.assertLessEqual(len(left), 1)
+        left = [p.name for p in (self.home / '.local/share/receita-federal').glob('.aptus.*')]
+        self.assertEqual(len(left), 1)
         maker.install(maker.checked(maker.resolve()))
         self.assertEqual(sorted(p.name for p in (self.home / '.local/share/receita-federal').iterdir()), ['IRPF2026'])
 
@@ -498,15 +498,15 @@ class Way(unittest.TestCase):
             with self.assertRaisesRegex(makers.Refused, 'Another installation or removal'):
                 second.remove()
             self.assertEqual(folder.stat().st_ino, inode)
-            self.assertEqual(sorted(p.name for p in (self.home / '.local/share/receita-federal').iterdir()), ['.sparky-aptus-lock', 'IRPF2026'])
+            self.assertEqual(sorted(p.name for p in (self.home / '.local/share/receita-federal').iterdir()), ['.aptus-lock', 'IRPF2026'])
         second.install(second.checked(second.resolve()))
         self.assertEqual(sorted(p.name for p in (self.home / '.local/share/receita-federal').iterdir()), ['IRPF2026'])
 
     def test_a_leftover_work_folder_of_a_killed_run_is_deleted_by_the_next_install(self):
         self.use(self.good())
         base = self.home / '.local/share/receita-federal'
-        (base / '.sparky-aptus.dead').mkdir(parents=True)
-        (base / '.sparky-aptus.dead' / 'IRPF2026Linux-x86_64v1.5.sh.bin').write_bytes(b'x' * 1000)
+        (base / '.aptus.dead').mkdir(parents=True)
+        (base / '.aptus.dead' / 'IRPF2026Linux-x86_64v1.5.sh.bin').write_bytes(b'x' * 1000)
         maker = self.maker()
         maker.install(maker.checked(maker.resolve()))
         self.assertEqual(sorted(p.name for p in base.iterdir()), ['IRPF2026'])
@@ -527,13 +527,111 @@ class Way(unittest.TestCase):
         with self.assertRaisesRegex(makers.Refused, 'does not match what its maker signed'):
             maker.install(maker.checked(maker.resolve()))
 
+    def two_renames_where(self, fail_first=False, fail_second=False, fail_back=False):
+        """A reinstall on a file system without the exchange, with the chosen rename failing."""
+        folder, inode, entry, before = self.working_edition()
+        self.use(self.good())
+        maker = self.maker()
+        real = Path.rename
+
+        def rename(path, target):
+            path, target = Path(path), Path(target)
+            if fail_first and target.name == 'previous':
+                raise OSError(5, 'first rename failed')
+            if fail_second and target == folder and path.name == 'IRPF2026':
+                raise OSError(5, 'second rename failed')
+            if fail_back and target == folder and path.name == 'previous':
+                raise OSError(5, 'give-back failed')
+            return real(path, target)
+        release = maker.checked(maker.resolve())
+        return folder, inode, entry, before, maker, release, rename
+
+    def test_where_the_first_rename_fails_the_install_says_so_and_the_earlier_edition_is_as_it_was(self):
+        folder, inode, entry, before, maker, release, rename = self.two_renames_where(fail_first=True)
+        with patch.object(makers.Receita, 'exchange', side_effect=OSError(22, 'not supported')), patch.object(Path, 'rename', rename):
+            with self.assertRaisesRegex(makers.Refused, 'could not be moved into place. The earlier edition is as it was'):
+                maker.install(release)
+        self.assertEqual(folder.stat().st_ino, inode)
+        self.assertEqual((folder / 'irpf.jar').read_bytes(), b'the working one')
+        self.assertEqual(entry.read_bytes(), before)
+        self.assertEqual(sorted(p.name for p in (self.home / '.local/share/receita-federal').iterdir()), ['IRPF2026'])
+
+    def test_where_the_give_back_fails_too_the_work_folder_stays_with_the_earlier_edition_and_the_next_install_returns_it(self):
+        folder, inode, entry, before, maker, release, rename = self.two_renames_where(fail_second=True, fail_back=True)
+        with patch.object(makers.Receita, 'exchange', side_effect=OSError(22, 'not supported')), patch.object(Path, 'rename', rename):
+            with self.assertRaisesRegex(makers.Kept, 'kept in .*previous.*next installation puts it back'):
+                maker.install(release)
+        base = self.home / '.local/share/receita-federal'
+        work = [p for p in base.glob('.aptus.*')]
+        self.assertEqual(len(work), 1)
+        self.assertFalse(folder.exists())
+        self.assertEqual((work[0] / 'previous' / 'irpf.jar').read_bytes(), b'the working one')
+        # the next install returns it to its place before it deletes any work folder, then installs over it
+        with maker.locked():
+            maker.return_previous()
+        self.assertEqual(folder.stat().st_ino, inode)
+        self.assertEqual((folder / 'irpf.jar').read_bytes(), b'the working one')
+        self.assertTrue(entry.is_file())
+        maker.install(maker.checked(maker.resolve()))
+        self.assertNotEqual((folder / 'irpf.jar').read_bytes(), b'the working one')
+        self.assertEqual(sorted(p.name for p in base.iterdir()), ['IRPF2026'])
+
+    def test_a_kill_between_the_two_renames_leaves_the_working_edition_that_the_next_install_and_removal_return(self):
+        folder, inode, entry, before = self.working_edition()
+        base = self.home / '.local/share/receita-federal'
+        # what a SIGKILL between the renames leaves: the old edition in the work folder, the year with no folder
+        (base / '.aptus.killed').mkdir()
+        folder.rename(base / '.aptus.killed' / 'previous')
+        entry.unlink()
+        self.use(self.good())
+        maker = self.maker()
+        maker.install(maker.checked(maker.resolve()))
+        self.assertTrue(folder.is_dir())
+        self.assertEqual(sorted(p.name for p in base.iterdir()), ['IRPF2026'])
+        self.assertTrue(entry.is_file())
+
+    def test_the_two_app_centers_share_one_record_one_lock_and_one_work_folder_name(self):
+        base = self.home / '.local/share/receita-federal'
+        # an edition as SparkyLinux's app center writes it: key=value lines
+        edition = base / 'IRPF2026'
+        (edition / 'jre/bin').mkdir(parents=True)
+        (edition / 'IRPF2026').write_text('#!/bin/sh\n')
+        (edition / '.aptus-receita').write_text('year=2026\nversion=1.5\nsource=https://example.invalid/x\nsize=7\n')
+        maker = self.maker()
+        self.assertEqual(maker.report(), 'IRPF 2026 1.5')
+        self.assertEqual(maker.read_mark(edition)['source'], 'https://example.invalid/x')
+        self.assertEqual((maker.LOCK, maker.WORK), ('.aptus-lock', '.aptus.'))
+        # the shell's own lock file is the lock: held by flock, the maker refuses
+        import fcntl
+        held = os.open(base / '.aptus-lock', os.O_CREAT | os.O_WRONLY)
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            with self.assertRaisesRegex(makers.Refused, 'Another installation or removal'):
+                maker.remove()
+        finally:
+            os.close(held)
+
+    def test_a_process_the_installer_leaves_behind_does_not_keep_the_lock(self):
+        pidfile = Path(self.tmp.name) / 'child.pid'
+        self.use({URL26: installer(self.authority.jar(FILES), child=pidfile)})
+        maker = self.maker()
+        maker.install(maker.checked(maker.resolve()))
+        pid = int(pidfile.read_text())
+        os.kill(pid, 0)
+        try:
+            # the child is still alive; a second install or removal must find the lock free (the descriptor is not inherited)
+            with maker.locked():
+                pass
+        finally:
+            os.kill(pid, 15)
+
     def test_the_new_sentences_exist_in_ten_languages(self):
         for path in sorted((Path(makers.__file__).parent / 'lang').glob('*.json')):
             data = json.loads(path.read_text(encoding='utf8'))
             if 'receita_note' not in data:
                 continue
             self.assertNotIn('receita_silent_kept', data, path.name)
-            for key, holes in (('receita_silent', ('{why}',)), ('receita_busy', ('{name}',)), ('receita_unchecked', ('{why}',)), ('receita_tested', ('{java}',))):
+            for key, holes in (('receita_silent', ('{why}',)), ('receita_busy', ('{name}',)), ('receita_unchecked', ('{why}',)), ('receita_tested', ('{java}',)), ('receita_move', ('{name}',)), ('receita_kept_work', ('{path}',)), ('receita_returned', ('{year}',))):
                 for hole in holes:
                     self.assertIn(hole, data[key], (path.name, key))
             self.assertNotIn('nobody', data['receita_note'].lower())

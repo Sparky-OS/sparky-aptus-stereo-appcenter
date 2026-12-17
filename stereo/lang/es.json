@@ -172,5 +172,8 @@
   "receita_newer": "La Receita ahora lista un año de {name} más nuevo que el que usted tiene. Instalar lo añade junto al anterior; Desinstalar quita todos los años que esta entrada instaló.",
   "receita_busy": "Otra instalación o desinstalación de {name} está en marcha para usted, así que no se cambió nada. Espere a que termine e inténtelo de nuevo.",
   "receita_unchecked": "No se pudo comprobar en este equipo la firma del archivo del programa {name} ({why}). Eso no dice nada sobre el archivo. No se instaló nada.",
-  "receita_tested": "{name}: el Java propio de la edición nueva respondió en la carpeta de trabajo ({java})."
+  "receita_tested": "{name}: el Java propio de la edición nueva respondió en la carpeta de trabajo ({java}).",
+  "receita_move": "{name}: la edición nueva no se pudo poner en su lugar. La edición anterior sigue como estaba.",
+  "receita_kept_work": "{name}: la edición nueva no se pudo poner en su lugar y la edición anterior no se pudo devolver. Está guardada en {path}, y la próxima instalación la devuelve.",
+  "receita_returned": "La edición anterior de {name} {year}, que una ejecución interrumpida dejó en una carpeta de trabajo, volvió a su lugar."
 }

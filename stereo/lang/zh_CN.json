@@ -172,5 +172,8 @@
   "receita_newer": "税务局现在列出的 {name} 年度比您已有的更新。“安装”会将其添加到旧版本旁边；“卸载”会删除此项目安装的所有年度。",
   "receita_busy": "{name} 的另一个安装或移除正在为您进行，因此未作任何更改。请等它结束后再试。",
   "receita_unchecked": "无法在这台计算机上检查 {name} 程序文件的签名（{why}）。这并不说明文件有问题。未安装任何内容。",
-  "receita_tested": "{name}：新版本自带的 Java 已在工作文件夹中应答（{java}）。"
+  "receita_tested": "{name}：新版本自带的 Java 已在工作文件夹中应答（{java}）。",
+  "receita_move": "{name}：新版本无法放到位。原有版本保持原样。",
+  "receita_kept_work": "{name}：新版本无法放到位，原有版本也无法放回。它保存在 {path}，下一次安装会把它放回。",
+  "receita_returned": "被中断的运行遗留在工作文件夹中的 {name} {year} 原有版本已放回原位。"
 }

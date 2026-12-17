@@ -17,6 +17,7 @@ Used by makers.py and, as a program, by the main tree's aptus-receita (python3 r
 """
 import base64
 import hashlib
+import os
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,10 @@ OPENSSL = '/usr/bin/openssl'
 
 class Unsigned(Exception):
     """The archive is not signed as it should be; the text says which step failed."""
+
+
+class Unchecked(Exception):
+    """The check could not be run on this computer (no openssl, no certificate store); it says nothing about the archive."""
 
 
 def sections(data):
@@ -62,6 +67,14 @@ def sha256(data):
 def verify(jar, signer, ca_file=None):
     """Raises Unsigned with the step that failed; returns (signer's subject line, number of files signed)."""
     ca_file = ca_file or CA_FILE
+    if not os.access(OPENSSL, os.X_OK):
+        raise Unchecked(f'{OPENSSL} is not on this computer')
+    try:
+        if not os.path.getsize(ca_file):
+            raise Unchecked(f'{ca_file} is empty')
+        open(ca_file, 'rb').close()
+    except OSError as error:
+        raise Unchecked(f'the certificate store {ca_file} cannot be read ({error.strerror})')
     with zipfile.ZipFile(jar) as archive:
         names = [n for n in archive.namelist() if not n.endswith('/')]
         sf = [n for n in names if n.startswith('META-INF/') and n.endswith('.SF')]

@@ -288,6 +288,8 @@ class Way(unittest.TestCase):
         maker = self.maker()
         release = maker.checked(maker.resolve())
         result = maker.install(release)
+        self.assertEqual(maker.answer('1.5')[0], True)
+        maker.keep(result)
         folder = self.home / '.local/share/receita-federal/IRPF2026'
         self.assertEqual(result['place'], str(folder))
         self.assertTrue((folder / 'IRPF2026').is_file() and (folder / 'irpf.jar').is_file() and (folder / '.aptus-receita').is_file())
@@ -306,13 +308,13 @@ class Way(unittest.TestCase):
     def test_a_new_year_goes_beside_the_old_one_and_remove_takes_both_and_never_the_declarations(self):
         self.use(self.good())
         old = self.maker()
-        old.install(old.checked(old.resolve()))
+        old.keep(old.install(old.checked(old.resolve())))
         self.assertFalse(old.newer(old.resolve()))
         self.use({**self.good(URL27), INDEX: PAGE.replace('2026/irpf', '2027/irpf').replace('IRPF2026', 'IRPF2027').replace('v1.5', 'v1.0').encode()})
         maker = self.maker()
         release = maker.resolve()
         self.assertTrue(maker.newer(release))
-        maker.install(maker.checked(release))
+        maker.keep(maker.install(maker.checked(release)))
         self.assertEqual(maker.years(), ['2027', '2026'])
         self.assertEqual(maker.report(), 'IRPF 2027 1.0')
         removed = maker.remove()
@@ -403,6 +405,104 @@ class Way(unittest.TestCase):
         maker.undo(result)
         self.nothing_left()
         self.untouched()
+
+
+    def reinstall_whose_java_does_not_start(self):
+        """A working edition of the year, then the same year again from an installer whose Java does not start."""
+        self.use(self.good())
+        first = self.maker()
+        first.keep(first.install(first.checked(first.resolve())))
+        folder = self.home / '.local/share/receita-federal/IRPF2026'
+        (folder / 'irpf.jar').write_bytes(b'the working one')
+        entry = self.home / '.local/share/applications/receita-irpf2026.desktop'
+        before = entry.read_text()
+        self.use(self.good(java_ok=False))
+        maker = self.maker()
+        result = maker.install(maker.checked(maker.resolve()))
+        good, why = maker.answer('1.5')
+        self.assertFalse(good)
+        return maker, result, folder, entry, before
+
+    def test_a_reinstall_whose_java_does_not_start_gives_back_the_edition_that_worked(self):
+        maker, result, folder, entry, before = self.reinstall_whose_java_does_not_start()
+        self.assertTrue(maker.undo(result), 'undo says that the earlier edition was kept')
+        self.assertEqual((folder / 'irpf.jar').read_bytes(), b'the working one')
+        self.assertTrue((folder / '.aptus-receita').is_file() and (folder / 'IRPF2026').is_file())
+        self.assertEqual(maker.answer('1.5')[0], True)
+        self.assertEqual(entry.read_text(), before)
+        self.assertEqual(sorted(p.name for p in (self.home / '.local/share/receita-federal').iterdir()), ['IRPF2026'])
+        self.untouched()
+
+    def test_a_good_reinstall_replaces_the_edition_and_leaves_nothing_beside_it(self):
+        self.use(self.good())
+        first = self.maker()
+        first.keep(first.install(first.checked(first.resolve())))
+        (self.home / '.local/share/receita-federal/IRPF2026/irpf.jar').write_bytes(b'the old one')
+        maker = self.maker()
+        result = maker.install(maker.checked(maker.resolve()))
+        self.assertTrue(maker.answer('1.5')[0])
+        maker.keep(result)
+        self.assertNotEqual((self.home / '.local/share/receita-federal/IRPF2026/irpf.jar').read_bytes(), b'the old one')
+        self.assertEqual(sorted(p.name for p in (self.home / '.local/share/receita-federal').iterdir()), ['IRPF2026'])
+
+    def test_a_first_install_whose_java_does_not_start_is_removed_and_says_no_earlier_one_was_kept(self):
+        self.use(self.good(java_ok=False))
+        maker = self.maker()
+        result = maker.install(maker.checked(maker.resolve()))
+        self.assertFalse(maker.answer('1.5')[0])
+        self.assertFalse(maker.undo(result))
+        self.nothing_left()
+
+    def test_an_interruption_between_the_two_renames_does_not_lose_the_program(self):
+        self.use(self.good())
+        first = self.maker()
+        first.keep(first.install(first.checked(first.resolve())))
+        folder = self.home / '.local/share/receita-federal/IRPF2026'
+        (folder / 'irpf.jar').write_bytes(b'the working one')
+        real = Path.rename
+        calls = []
+
+        def rename(path, target):
+            calls.append(str(target))
+            if str(target) == str(folder) and len(calls) > 1:
+                raise KeyboardInterrupt  # the process is killed after the old edition was put aside
+            return real(path, target)
+        self.use(self.good())
+        maker = self.maker()
+        release = maker.checked(maker.resolve())
+        # a killed process runs none of its own cleanup: only the next reader's recovery is left
+        with patch.object(Path, 'rename', rename), patch.object(makers.Receita, 'recover', lambda self: None), \
+                patch.object(makers.Receita, 'busy_done', lambda self: None), self.assertRaises(KeyboardInterrupt):
+            maker.install(release)
+        self.assertFalse(folder.exists(), 'the state of the cut: the working edition is aside')
+        # the next time anything asks, the edition that worked is back where it was, mark and menu entry
+        again = self.maker()
+        self.assertTrue(again.present())
+        self.assertEqual((folder / 'irpf.jar').read_bytes(), b'the working one')
+        self.assertEqual(again.report(), 'IRPF 2026 1.5')
+        self.assertTrue((self.home / '.local/share/applications/receita-irpf2026.desktop').is_file())
+        self.assertEqual(sorted(p.name for p in (self.home / '.local/share/receita-federal').iterdir()), ['IRPF2026'])
+        self.untouched()
+
+    def test_a_running_install_is_not_undone_by_a_reader(self):
+        self.use(self.good())
+        first = self.maker()
+        first.keep(first.install(first.checked(first.resolve())))
+        base = self.home / '.local/share/receita-federal'
+        (base / '.sparky-aptus-previous-2026').mkdir()
+        (base / '.sparky-aptus-previous-2026' / '.aptus-receita').write_text('{}')
+        (base / '.sparky-aptus-busy').write_text(f'{os.getppid()}\n')  # the parent is alive and is not this process
+        self.maker()
+        self.assertTrue((base / '.sparky-aptus-previous-2026').is_dir())
+
+    def test_the_sentence_for_a_kept_edition_exists_in_ten_languages(self):
+        import json as j
+        for path in sorted((Path(makers.__file__).parent / 'lang').glob('*.json')):
+            data = j.loads(path.read_text(encoding='utf8'))
+            if 'receita_note' not in data:
+                continue
+            self.assertIn('receita_silent_kept', data, path.name)
+            self.assertIn('{why}', data['receita_silent_kept'], path.name)
 
 
 if __name__ == '__main__':

@@ -1020,9 +1020,45 @@ class Receita(Maker):
     # the installer's own files and the program's, about three times the download (measured: 110 MB file, 150 MB installed)
     TIMES = 3
 
+    PREVIOUS = '.sparky-aptus-previous-'
+    BUSY = '.sparky-aptus-busy'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.recover()
+
     @property
     def base(self):
         return self.home / '.local' / 'share' / 'receita-federal'
+
+    def busy(self):
+        """An install of this entry is running now (its pid is in the busy file and alive)."""
+        try:
+            pid = int((self.base / self.BUSY).read_text().split()[0])
+            os.kill(pid, 0)
+            return pid != os.getpid()
+        except (OSError, ValueError, IndexError):
+            return False
+
+    def recover(self):
+        """An install that was cut off (terminal closed, SIGTERM, power) after the working edition was put aside and before
+        the new one was confirmed leaves that edition under its aside name: it goes back, with its menu entry, because the
+        person's working program comes before an unconfirmed one."""
+        if not self.base.is_dir() or self.busy():
+            return
+        for aside in sorted(self.base.glob(self.PREVIOUS + '[0-9][0-9][0-9][0-9]')):
+            year = aside.name[-4:]
+            final = self.base / f'IRPF{year}'
+            if not (aside / self.MARK).is_file() or aside.is_symlink():
+                continue
+            if final.exists():
+                shutil.rmtree(final, ignore_errors=True)
+            aside.rename(final)
+            self.write_menu(year, final)
+        try:
+            (self.base / self.BUSY).unlink()
+        except OSError:
+            pass
 
     @property
     def menu(self):
@@ -1087,13 +1123,23 @@ class Receita(Maker):
 
     def install(self, release):
         existed = self.base.is_dir()
+        self.base.mkdir(parents=True, exist_ok=True)
+        (self.base / self.BUSY).write_text(f'{os.getpid()}\n')
         try:
             return self._install(release)
         except BaseException:
-            # a folder made only for this try, and left empty by its failure, goes again
+            # the working edition, if it was put aside, comes back first; then a folder made only for this try goes again
+            self.busy_done()
+            self.recover()
             if not existed and self.base.is_dir() and not any(self.base.iterdir()):
                 self.base.rmdir()
             raise
+
+    def busy_done(self):
+        try:
+            (self.base / self.BUSY).unlink()
+        except OSError:
+            pass
 
     def _install(self, release):
         year, number, item = release['year'], release['number'], release['files'][0]
@@ -1131,14 +1177,14 @@ class Receita(Maker):
                       how=f'irpf.jar, {count} files, signed by {self.SIGNER}, certificate chain trusted by this computer'), flush=True)
             (stage / self.MARK).write_text(json.dumps(dict(year=year, version=number, source=item['url'], size=item['size'])) + '\n')
             self.menu.mkdir(parents=True, exist_ok=True)
-            old = folder / 'previous'
+            # the working edition of this year is put aside, not deleted: it stays until the new one has answered
+            aside = self.base / f'{self.PREVIOUS}{year}'
+            shutil.rmtree(aside, ignore_errors=True)
             if final.exists():
-                final.rename(old)
+                final.rename(aside)
             stage.rename(final)
             self.write_menu(year, final)
-            if old.exists():
-                shutil.rmtree(old)
-        return dict(version=release['version'], place=str(final), command=str(final / f'IRPF{year}'))
+        return dict(version=release['version'], place=str(final), command=str(final / f'IRPF{year}'), aside=str(aside))
 
     def write_menu(self, year, final):
         """The program's own launcher and icon (the installer's), in a menu entry of the person's own."""
@@ -1170,12 +1216,25 @@ class Receita(Maker):
         return True, self.report()
 
     def undo(self, result):
-        """Only the edition just placed goes again when its first answer fails; an earlier year stays."""
+        """The edition just placed goes again when its first answer fails. The edition of the same year that worked is put
+        back with its menu entry (True); an earlier year is never touched. False: there was no earlier edition of this year."""
         folder = Path(result['place'])
+        aside = Path(result['aside'])
         shutil.rmtree(folder, ignore_errors=True)
         entry = self.menu / f'receita-irpf{folder.name[4:]}.desktop'
-        if entry.is_file() and 'X-Sparky-APTus=receita' in entry.read_text(errors='replace'):
+        kept = (aside / self.MARK).is_file() and not aside.is_symlink()
+        if kept:
+            aside.rename(folder)
+            self.write_menu(folder.name[4:], folder)
+        elif entry.is_file() and 'X-Sparky-APTus=receita' in entry.read_text(errors='replace'):
             entry.unlink()
+        self.busy_done()
+        return kept
+
+    def keep(self, result):
+        """The new edition answered: the one that was put aside is not needed any more."""
+        shutil.rmtree(result['aside'], ignore_errors=True)
+        self.busy_done()
 
     def remove(self):
         """Every edition this entry placed and its menu entries; the person's declarations (~/ProgramasRFB), settings and
@@ -1188,8 +1247,9 @@ class Receita(Maker):
             if entry.is_file() and 'X-Sparky-APTus=receita' in entry.read_text(errors='replace'):
                 entry.unlink()
                 removed.append(str(entry))
-        for leftover in self.base.glob('.sparky-aptus.*') if self.base.is_dir() else []:
+        for leftover in list(self.base.glob('.sparky-aptus.*')) + list(self.base.glob(self.PREVIOUS + '*')) if self.base.is_dir() else []:
             shutil.rmtree(leftover, ignore_errors=True)
+        self.busy_done() if self.base.is_dir() else None
         if self.base.is_dir() and not any(self.base.iterdir()):
             self.base.rmdir()
         return removed
@@ -1212,8 +1272,10 @@ def main(argv):
             result = maker.install(maker.checked(json.loads(sys.stdin.read())))
             good, answer = maker.answer(result['version'])
             if not good:
-                getattr(maker, 'undo', lambda _: maker.remove())(result)
-                raise Refused(say(getattr(maker, 'silent', 'maker_silent'), name=row['name'], command=row['command'], why=answer[-200:]))
+                kept = getattr(maker, 'undo', lambda _: maker.remove())(result) is True
+                key = 'receita_silent_kept' if kept else getattr(maker, 'silent', 'maker_silent')
+                raise Refused(say(key, name=row['name'], command=row['command'], why=answer[-200:]))
+            getattr(maker, 'keep', lambda _: None)(result)
             result['answer'] = answer
             print(say(getattr(maker, 'done', 'maker_installed'), name=row['name'], version=answer, path=str(maker.command)), flush=True)
         elif argv[1] == 'remove':

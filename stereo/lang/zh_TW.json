@@ -160,7 +160,7 @@
   "qwen_code_verify": "在放置任何內容之前，套件會依照 npm 登錄檔為其記錄的 SHA-512、登錄檔對該紀錄的簽章，以及 GitHub 上 QwenLM/qwen-code 的發布工作流程為其簽署的建置來源證明（Sigstore）進行驗證。隨後 npm 會驗證它帶來的每個套件，並且不執行它們的任何安裝指令碼。",
   "qwen_code_keep": "移除 Qwen Code 會保留你的設定和登入資訊（家目錄中的 .qwen）。",
   "anthropic-agent-skills_note": "Anthropic 的 Agent Skills：14 項技能（PDF 檔案、以程式碼創作藝術、MCP 伺服器、Claude API、Web 應用程式測試、主題等），你的 AI 夥伴在工作需要時載入它們。它們是 Anthropic 的作品，採用 Apache License 2.0，字型採用 SIL Open Font License，原樣安裝。從你下次登入起，這台電腦上每個讀取技能資料夾的夥伴程式都會找到它們：Claude Code、Codex CLI、Gemini CLI、OpenCode、GitHub Copilot、Cursor、goose 與 Cline（立即生效：sparky-stereo-skills link --source anthropic-agent-skills）。你自己的同名技能一律優先。該集合中有五項技能未納入，因為它們附帶的某個部分沒有說明授權。",
-  "receita_note": "IRPF 是巴西聯邦稅務局（Receita Federal）用來填寫個人所得稅申報書（Imposto de Renda Pessoa Física）的程式。它是稅務局自己的程式，由 Serpro 製作，沒有其他人打包。Stereo APTus 從不開啟申報書，從不登入 gov.br，也不傳送任何內容。",
+  "receita_note": "IRPF 是巴西聯邦稅務局（Receita Federal）用來填寫個人所得稅申報書（Imposto de Renda Pessoa Física）的程式。它是稅務局自己的程式，由 Serpro 製作。Stereo APTus 從不開啟申報書，從不登入 gov.br，也不傳送任何內容。",
   "receita_licence": "稅務局下載頁面上的條款（譯自葡萄牙語）：「Serpro 為 Receita Federal 開發的程式屬於聯邦的智慧財產，僅授權納稅人用於其設計目的。」安裝程式不會顯示條款畫面；是否接受條款是您與稅務局之間的事。",
   "receita_how": "Stereo APTus 會下載稅務局自己的安裝程式（稅務局列出的最新年度），並以您的身分而非管理員身分在您的家目錄（{place}）中執行。安裝程式自帶 Java 17，不會對系統新增任何東西。",
   "receita_update": "程式在您啟動時會透過稅務局自己的更新紀錄自行更新。每個年度的版本是各自獨立的資料夾，因此去年的版本會保留下來供更正申報使用；當稅務局列出新年度時，此卡片會提供在舊版本旁邊安裝它。",
@@ -169,5 +169,6 @@
   "receita_installed": "{name} 已為您安裝（{version}）：{path}。它在應用程式選單的「辦公室」類別中。",
   "receita_silent": "{name} 已放置，但程式自帶的 Java 在這台電腦上沒有啟動（{why}），因此已再次移除。其他內容沒有變更。",
   "receita_page": "{name}：稅務局的下載頁面（{page}）沒有列出可讀取的 Linux 安裝程式，因此沒有找到年度。沒有安裝任何內容。",
-  "receita_newer": "稅務局現在列出的 {name} 年度比您已有的更新。「安裝」會將其新增到舊版本旁邊；「解除安裝」會刪除此項目安裝的所有年度。"
+  "receita_newer": "稅務局現在列出的 {name} 年度比您已有的更新。「安裝」會將其新增到舊版本旁邊；「解除安裝」會刪除此項目安裝的所有年度。",
+  "receita_silent_kept": "已放置 {name}，但程式內建的 Java 在這台電腦上無法啟動（{why}），因此新版本已再次移除。同一年份中原本能正常運作的版本已放回原處。其他內容均未更改。"
 }

@@ -593,6 +593,7 @@ class Way(unittest.TestCase):
 
     def test_a_previous_that_cannot_be_put_back_stops_the_install_and_is_never_deleted_but_a_removal_goes_on(self):
         folder, inode, entry, before = self.working_edition()
+        files = self.person_files(folder)
         base = self.home / '.local/share/receita-federal'
         (base / '.aptus.killed').mkdir()
         folder.rename(base / '.aptus.killed' / 'previous')
@@ -611,9 +612,14 @@ class Way(unittest.TestCase):
                 maker.install(maker.checked(maker.resolve()))
         self.assertTrue((base / '.aptus.killed' / 'previous' / makers.Receita.MARK).is_file())
         self.assertFalse(folder.exists())
-        # a removal goes on: the person asked for everything to go
+        # a removal goes on: the person asked for everything to go, but what is the person's stays where it is
         with patch.object(Path, 'rename', rename):
             maker.remove()
+        self.assertFalse((base / '.aptus.killed' / 'previous' / 'irpf.jar').exists())
+        self.assert_theirs(base / '.aptus.killed' / 'previous', files)
+        # the next installation gives them to the year's folder, and the work folder goes
+        maker.install(maker.checked(maker.resolve()))
+        self.assert_theirs(folder, files)
         self.assertFalse((base / '.aptus.killed').exists())
 
     def test_a_previous_whose_year_folder_is_one_of_ours_goes_but_one_that_is_not_ours_stays(self):

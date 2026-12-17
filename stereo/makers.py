@@ -1080,11 +1080,11 @@ class Receita(Maker):
             return f'IRPF {folder.name[4:]}'
 
     @staticmethod
-    def read_mark(folder):
+    def read_mark(folder, name=None):
         """The record both app centers write: key=value lines (year, version, source, size). Read as text, never run."""
         found = {}
         try:
-            for line in (folder / Receita.MARK).read_text(errors='replace').splitlines():
+            for line in (folder / (name or Receita.MARK)).read_text(errors='replace').splitlines():
                 key, _, value = line.partition('=')
                 if key in ('year', 'version', 'source', 'size'):
                     found[key] = value.strip()
@@ -1255,7 +1255,7 @@ class Receita(Maker):
             print(say('receita_yours', name=self.name, mine=str(mine.relative_to(new)), kept=str(kept.relative_to(new))), flush=True)
         return conflicts
 
-    def discard(self, edition):
+    def discard(self, edition, year=None):
         """An edition of this entry goes: the files it placed (by its list), never anything else. What is the person's stays, with
         its path said and a mark so that a later installation of this year keeps it; where the list is missing nothing is
         deleted. Returns True when the folder is gone."""
@@ -1283,7 +1283,7 @@ class Receita(Maker):
             return True
         except OSError:
             pass
-        (edition / self.KEPT).write_text('year=' + edition.name[4:] + '\n' if edition.name.startswith('IRPF') else '')
+        (edition / self.KEPT).write_text(f'year={year or edition.name[4:]}\n')
         print(say('receita_data_stays', name=self.name, path=str(edition)), flush=True)
         return False
 
@@ -1321,14 +1321,17 @@ class Receita(Maker):
             for aside in sorted(work.iterdir()) if work.is_dir() else []:
                 if aside.name != 'previous' and not re.fullmatch(r'IRPF[0-9]{4}', aside.name):
                     continue
-                if aside.is_symlink() or not (aside / self.MARK).is_file():
+                if aside.is_symlink():
                     continue
-                year = self.read_mark(aside).get('year', '')
+                edition = (aside / self.MARK).is_file()
+                if not edition and not (aside / self.KEPT).is_file():
+                    continue
+                year = self.read_mark(aside, None if edition else self.KEPT).get('year', '')
                 if not re.fullmatch(r'[0-9]{4}', year):
                     continue
                 final = self.base / f'IRPF{year}'
                 if not os.path.lexists(final):
-                    if aside.name != 'previous':
+                    if edition and aside.name != 'previous':
                         shutil.rmtree(aside, ignore_errors=True)   # a stage cut before its swap: nothing of a person's
                         continue
                     try:
@@ -1336,19 +1339,20 @@ class Receita(Maker):
                     except OSError:
                         if strict:
                             raise Kept(say('receita_not_returned', name=self.name, year=year, path=str(aside), place=str(final)))
-                        self.discard(aside)
+                        self.discard(aside, year)
                         continue
-                    self.menu.mkdir(parents=True, exist_ok=True)
-                    self.write_menu(year, final)
-                    print(say('receita_returned', name=self.name, year=year), flush=True)
+                    if edition:
+                        self.menu.mkdir(parents=True, exist_ok=True)
+                        self.write_menu(year, final)
+                        print(say('receita_returned', name=self.name, year=year), flush=True)
                     continue
-                ours = final.is_dir() and not final.is_symlink() and (final / self.MARK).is_file()
+                ours = final.is_dir() and not final.is_symlink() and ((final / self.MARK).is_file() or (final / self.KEPT).is_file())
                 if not ours:
                     if strict:
                         raise Kept(say('receita_not_returned', name=self.name, year=year, path=str(aside), place=str(final)))
-                    self.discard(aside)
+                    self.discard(aside, year)
                     continue
-                placed = self.placed(aside)
+                placed = self.placed(aside) if edition else set()
                 if placed is None:
                     print(say('receita_no_list', name=self.name, path=str(aside)), flush=True)
                     continue
@@ -1364,7 +1368,7 @@ class Receita(Maker):
         """The work folders that hold no edition any more go; one that still holds an edition (its list missing, a copy that
         failed) stays, and its path was said."""
         for leftover in self.base.glob(self.WORK + '*'):
-            if leftover.is_dir() and any(child.is_dir() and not child.is_symlink() and (child / self.MARK).is_file()
+            if leftover.is_dir() and any(child.is_dir() and not child.is_symlink() and ((child / self.MARK).is_file() or (child / self.KEPT).is_file())
                                          for child in leftover.iterdir()):
                 continue
             shutil.rmtree(leftover, ignore_errors=True)

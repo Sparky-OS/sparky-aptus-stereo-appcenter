@@ -890,6 +890,37 @@ class Way(unittest.TestCase):
         self.assertFalse(options.exists())
         self.assertTrue(maker.check(folder)[0])
 
+    def test_a_cut_stage_that_holds_copies_of_the_persons_files_never_costs_a_file_and_the_next_install_ends_whole(self):
+        folder, inode, entry, before = self.working_edition()
+        files = self.person_files(folder)
+        base = folder.parent
+        maker = self.maker()
+        work = base / '.aptus.killed'
+        work.mkdir()
+        # a cut between the two renames: the earlier edition is `previous`, the new one (with copies of the person's files) is the stage
+        shutil.copytree(folder, work / 'IRPF2026', symlinks=True)
+        (work / 'IRPF2026' / 'irpf.jar').write_bytes(b'the new one')
+        maker.write_placed(work / 'IRPF2026')
+        folder.rename(work / 'previous')
+        entry.unlink()
+        real = Path.rename
+
+        def rename(path, target):
+            if Path(path).name == 'previous':
+                raise PermissionError(13, 'refused')
+            return real(path, target)
+
+        with patch.object(Path, 'rename', rename):
+            with self.assertRaises(makers.Kept):
+                maker.install(maker.checked(maker.resolve()))
+            maker.remove()
+        for place in (work / 'previous', work / 'IRPF2026', folder):
+            if place.is_dir() and (place / 'copia-teste.txt').exists():
+                self.assert_theirs(place, files)
+        maker.install(maker.checked(maker.resolve()))
+        self.assert_theirs(folder, files)
+        self.assertTrue((folder / 'irpf.jar').is_file())
+
     def test_the_two_app_centers_share_one_record_one_lock_and_one_work_folder_name(self):
         base = self.home / '.local/share/receita-federal'
         # an edition as SparkyLinux's app center writes it: key=value lines

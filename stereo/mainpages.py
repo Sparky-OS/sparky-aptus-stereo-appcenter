@@ -200,10 +200,13 @@ def render_maker(row, text, main, e, removed=False):
         return in_page(row, text, main, e, f'<p><b>{e(row["name"])}</b></p><p>{e(text["maker_no_person"].format(name=row["name"]))}</p>')
     reported = makers.installed(row, user)
     errors = problem_text(PACKAGE, row['id'])
-    facts, lines, needs = '', '', ''
-    if reported is None:
+    facts, lines, needs, newer = '', '', '', ''
+    # a program with a yearly edition (the Receita's) asks, while installed, whether the Receita now offers a year the person lacks
+    if reported is None or row['maker'] == 'receita':
         try:
             release = makers.resolve(row, user)
+            if reported is not None and not makers.MAKERS['receita'](Path(user.pw_dir), row).newer(release):
+                release = None
         except makers.Refused as error:
             # the same sentence the engine already keeps for the last attempt is said once
             release, errors = None, errors if str(error) in errors else '\n'.join(filter(None, [errors, str(error)]))
@@ -235,6 +238,9 @@ def render_maker(row, text, main, e, removed=False):
         removal = f'<p>{e(text["tree_removed"].format(name=row["name"]) + " " if removed and not reported else "")}{e(text[row["removal_note"]])}</p>'
     operation, label = ('debremo', 'remove') if reported else ('debinst', 'install')
     button = f'<a class="buttonmenu" href="aptus://{operation}_{row["id"]}">{e(text[label])}</a>'
+    if reported and facts:
+        newer = '<p>' + e(text['receita_newer'].format(name=row['name'])) + '</p>'
+        button = f'<a class="buttonmenu" href="aptus://debinst_{row["id"]}">{e(text["install"])}</a> ' + button
     # a harness's own facts: its preview state, the window it serves on this computer, what leaves the computer
     notes = ''.join(f'<p>{e(text[key])}</p>' for key in row.get('notes', []))
     other = makers.shadowed(row)
@@ -244,7 +250,7 @@ def render_maker(row, text, main, e, removed=False):
 <p>{e(text[row.get('how', 'maker_how')].format(name=row['name'], maker=row['author'], place=makers.place(row, user)))} {e(text[row['update_note']])}</p>
 <p>{e(text[row['verify_note']])}</p>{removal}
 <p>{e(row['author'])} · {e(text[row['licence']['note']] if 'note' in row['licence'] else row['licence']['name'])}</p>{facts}{needs}
-<p>{e(status)}</p>
+<p>{e(status)}</p>{newer}
 <div style="color:#9a1818;white-space:pre-wrap">{e(errors)}</div>{lines}<p>{button}</p>''')
 
 

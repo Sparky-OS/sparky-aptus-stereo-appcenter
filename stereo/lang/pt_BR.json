@@ -181,5 +181,7 @@
   "receita_yours": "Um arquivo seu, {mine}, tem o nome de um arquivo da nova edição; os dois foram mantidos, e o seu agora é {kept}.",
   "receita_options_cleared": "As opções salvas do programa foram limpas, então uma falha guardada nelas acabou. Suas declarações e todos os outros dados seus estão em {data}, intactos.",
   "receita_running": "{name} está aberto. Feche-o e tente de novo; nada foi alterado.",
-  "receita_returned": "A edição anterior de {name} {year}, deixada em uma pasta de trabalho por uma execução interrompida, voltou ao seu lugar."
+  "receita_returned": "A edição anterior de {name} {year}, deixada em uma pasta de trabalho por uma execução interrompida, voltou ao seu lugar.",
+  "receita_not_removed": "{name} não foi removido. Nada pôde ser apagado em {path}, porque a lista dos arquivos que esta entrada colocou lá está ausente; o programa, sua entrada de menu e suas opções salvas foram deixados como estavam.",
+  "receita_options_stay": "As opções salvas do programa não puderam ser apagadas: ainda estão em {path}. Suas declarações e todos os outros dados seus estão em {data}, intactos."
 }

@@ -181,5 +181,7 @@
   "receita_yours": "Un fichier à vous, {mine}, porte le nom d’un fichier de la nouvelle édition ; les deux sont conservés, et le vôtre s’appelle maintenant {kept}.",
   "receita_options_cleared": "Les options enregistrées du programme ont été effacées, un défaut qui s’y trouvait a donc disparu. Vos déclarations et toutes vos autres données sont dans {data}, intactes.",
   "receita_running": "{name} est ouvert. Fermez-le puis réessayez ; rien n’a été modifié.",
-  "receita_returned": "L’édition précédente de {name} {year}, laissée dans un dossier de travail par une exécution interrompue, est de retour à sa place."
+  "receita_returned": "L’édition précédente de {name} {year}, laissée dans un dossier de travail par une exécution interrompue, est de retour à sa place.",
+  "receita_not_removed": "{name} n’a pas été supprimé. Rien n’a pu être effacé dans {path}, car la liste des fichiers que cette entrée y a placés est absente ; le programme, son entrée de menu et ses options enregistrées ont été laissés tels quels.",
+  "receita_options_stay": "Les options enregistrées du programme n’ont pas pu être effacées : elles sont toujours dans {path}. Vos déclarations et toutes vos autres données sont dans {data}, intactes."
 }

@@ -1258,11 +1258,12 @@ class Receita(Maker):
     def discard(self, edition, year=None):
         """An edition of this entry goes: the files it placed (by its list), never anything else. What is the person's stays, with
         its path said and a mark so that a later installation of this year keeps it; where the list is missing nothing is
-        deleted. Returns True when the folder is gone."""
+        deleted. Returns 'gone' (the folder is gone), 'kept' (the program is gone, files of the person's are left) or
+        'untouched' (the list is missing: nothing was deleted, the program is still there)."""
         placed = self.placed(edition)
         if placed is None:
             print(say('receita_no_list', name=self.name, path=str(edition)), flush=True)
-            return False
+            return 'untouched'
         # files and links first, then the folders, deepest first, only the empty ones
         for relative in sorted(placed, key=lambda item: -item.count('/')):
             path = edition / relative
@@ -1280,12 +1281,19 @@ class Receita(Maker):
                 pass
         try:
             edition.rmdir()
-            return True
+            return 'gone'
         except OSError:
             pass
         (edition / self.KEPT).write_text(f'year={year or edition.name[4:]}\n')
         print(say('receita_data_stays', name=self.name, path=str(edition)), flush=True)
-        return False
+        return 'kept'
+
+    def discard_aside(self, aside, year):
+        """discard() for an edition in a work folder; a program that went from there counts for the removal (its options go too)."""
+        state = self.discard(aside, year)
+        if state != 'untouched':
+            self.went_aside = True
+        return state
 
     def running(self):
         """The program is open: a process of this person whose command line holds the program's own Java in this folder."""
@@ -1307,7 +1315,12 @@ class Receita(Maker):
         node = self.home.joinpath(*self.OPTIONS)
         if node.is_dir():
             shutil.rmtree(node, ignore_errors=True)
+        # said only after looking: a node that could not be deleted is still there
+        if os.path.lexists(node):
+            print(say('receita_options_stay', name=self.name, path=str(node), data=str(self.home / 'ProgramasRFB')), flush=True)
+            return False
         print(say('receita_options_cleared', name=self.name, data=str(self.home / 'ProgramasRFB')), flush=True)
+        return True
 
     def return_previous(self, strict=True):
         """Under the lock, before any work folder is deleted: an edition left in a work folder by a run that was cut off is
@@ -1316,7 +1329,11 @@ class Receita(Maker):
         - a `previous` that cannot go back, or whose year folder is not ours: an installation stops there (Kept, naming the
           path); a removal goes on, and discards what the entry placed in it (its list), keeping the person's files;
         - an edition (`previous`, or the old one left in the work folder by an exchange) whose year folder is one of ours is
-          stale: what is the person's in it goes into the year's folder first, then it goes (where its list is missing it stays)."""
+          stale: what is the person's in it goes into the year's folder first, then it goes (where its list is missing it stays).
+        - an edition in a work folder whose year has no folder (a stage cut before its swap, or the earlier edition a reinstall
+          kept because its list was missing) goes only by its list (discard): never a whole folder at once.
+        What stays in a work folder is not the installed program (no menu entry, not reported): its path is said, and it does not
+        make a removal fail."""
         for work in sorted(self.base.glob(self.WORK + '*')):
             for aside in sorted(work.iterdir()) if work.is_dir() else []:
                 if aside.name != 'previous' and not re.fullmatch(r'IRPF[0-9]{4}', aside.name):
@@ -1332,14 +1349,14 @@ class Receita(Maker):
                 final = self.base / f'IRPF{year}'
                 if not os.path.lexists(final):
                     if edition and aside.name != 'previous':
-                        shutil.rmtree(aside, ignore_errors=True)   # a stage cut before its swap: nothing of a person's
+                        self.discard_aside(aside, year)
                         continue
                     try:
                         aside.rename(final)
                     except OSError:
                         if strict:
                             raise Kept(say('receita_not_returned', name=self.name, year=year, path=str(aside), place=str(final)))
-                        self.discard(aside, year)
+                        self.discard_aside(aside, year)
                         continue
                     if edition:
                         self.menu.mkdir(parents=True, exist_ok=True)
@@ -1350,7 +1367,7 @@ class Receita(Maker):
                 if not ours:
                     if strict:
                         raise Kept(say('receita_not_returned', name=self.name, year=year, path=str(aside), place=str(final)))
-                    self.discard(aside, year)
+                    self.discard_aside(aside, year)
                     continue
                 placed = self.placed(aside) if edition else set()
                 if placed is None:
@@ -1362,6 +1379,7 @@ class Receita(Maker):
                     if strict:
                         raise Kept(say('receita_not_returned', name=self.name, year=year, path=str(aside), place=str(final)))
                     continue
+                # everything of the person's in it is now in the year's folder, verified, and what is left was placed by the entry
                 shutil.rmtree(aside, ignore_errors=True)
 
     def clean_work(self):
@@ -1417,6 +1435,9 @@ class Receita(Maker):
         final = self.base / f'IRPF{year}'
         if os.path.lexists(final) and not (final / self.MARK).is_file() and not (final / self.KEPT).is_file():
             raise Refused(say('maker_not_ours', name=self.name, path=str(final)))
+        # told before the download, not after some hundred megabytes (checked again just before the swap)
+        if os.path.lexists(final) and self.running():
+            raise Refused(say('receita_running', name=self.name))
         self.base.mkdir(parents=True, exist_ok=True)
         room(self.name, self.home, item['size'] * self.TIMES)
         directory = tempfile.mkdtemp(prefix=self.WORK, dir=self.base)
@@ -1536,17 +1557,28 @@ class Receita(Maker):
         with self.locked():
             if self.running():
                 raise Refused(say('receita_running', name=self.name))
+            left = []
+            self.went_aside = False
             self.return_previous(strict=False)
+            went = self.went_aside
             for folder in self.folders():
-                gone = self.discard(folder)
-                if gone:
+                state = self.discard(folder)
+                if state == 'untouched':
+                    # nothing was deleted: the program is still there, so its menu entry and its saved options stay
+                    left.append(str(folder))
+                    continue
+                went = True
+                if state == 'gone':
                     removed.append(str(folder))
                 entry = self.menu / f'receita-irpf{folder.name[4:]}.desktop'
                 if entry.is_file() and 'X-Sparky-APTus=receita' in entry.read_text(errors='replace'):
                     entry.unlink()
                     removed.append(str(entry))
             self.clean_work()
-            if removed:
+            if left:
+                # a program that uses the saved options is still there: they stay, and the person is told what was not removed
+                raise Refused(say('receita_not_removed', name=self.name, path=', '.join(left)))
+            if went:
                 self.clear_options()
         return removed
 

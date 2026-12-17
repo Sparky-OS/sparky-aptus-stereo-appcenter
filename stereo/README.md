@@ -117,3 +117,5 @@ Anthropic's Agent Skills is an entry of Accessories, Chatbot since row 808, besi
 It installs the edition's package anthropic-agent-skills: 14 skills of Anthropic's public collection, unchanged from one commit, after a licence table per skill and per bundled part (five left out for a part that states no licence).
 The card says in the ten languages what they are, that they are Anthropic's work under the Apache License 2.0 with fonts under the SIL Open Font License, which partner programs find them from the next login (sparky-stereo-skills links them, the person's own skill of a name always winning), and the command that links them at once; apt's sizes come before the button.
 The app center depends on nothing of it.
+
+A removal that could delete nothing (the list of placed files is missing) is a failure that says where the program is; its menu entry and saved options stay. An earlier edition kept in a work folder because its list is missing is deleted only by its list, never as a whole folder.

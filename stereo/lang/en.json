@@ -181,5 +181,7 @@
   "receita_yours": "A file of yours, {mine}, has the name of a file of the new edition; both are kept, and yours is now {kept}.",
   "receita_options_cleared": "The program’s saved options were cleared, so a fault kept in them is gone. Your declarations and all other data of yours are in {data}, untouched.",
   "receita_running": "{name} is open. Close it, then try again; nothing was changed.",
-  "receita_returned": "The earlier edition of {name} {year}, left in a work folder by a run that was cut off, is back in its place."
+  "receita_returned": "The earlier edition of {name} {year}, left in a work folder by a run that was cut off, is back in its place.",
+  "receita_not_removed": "{name} was not removed. Nothing could be deleted in {path}, because the list of the files this entry placed there is missing; the program, its menu entry and its saved options were left as they are.",
+  "receita_options_stay": "The program’s saved options could not be deleted: they are still in {path}. Your declarations and all other data of yours are in {data}, untouched."
 }

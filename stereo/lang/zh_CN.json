@@ -181,5 +181,7 @@
   "receita_yours": "您的文件 {mine} 与新版本的文件同名；两者都已保留，您的文件现名为 {kept}。",
   "receita_options_cleared": "程序已保存的选项已清除，保存在其中的故障随之消失。您的申报表和所有其他数据都完好地保存在 {data}。",
   "receita_running": "{name} 正在运行。请先关闭它，然后重试；未作任何更改。",
-  "receita_returned": "被中断的运行遗留在工作文件夹中的 {name} {year} 原有版本已放回原位。"
+  "receita_returned": "被中断的运行遗留在工作文件夹中的 {name} {year} 原有版本已放回原位。",
+  "receita_not_removed": "未删除 {name}。{path} 中什么也没能删除，因为缺少本条目放在那里的文件清单；程序、菜单项和已保存的选项都保持原样。",
+  "receita_options_stay": "无法删除程序已保存的选项：它们仍在 {path}。您的申报表和其他所有数据都在 {data}，原封未动。"
 }

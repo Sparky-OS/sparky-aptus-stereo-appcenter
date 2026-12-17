@@ -181,5 +181,7 @@
   "receita_yours": "Un archivo suyo, {mine}, tiene el nombre de un archivo de la nueva edición; se conservan los dos, y el suyo ahora es {kept}.",
   "receita_options_cleared": "Se borraron las opciones guardadas del programa, así que un fallo guardado en ellas desaparece. Sus declaraciones y todos los demás datos suyos están en {data}, intactos.",
   "receita_running": "{name} está abierto. Ciérrelo e inténtelo de nuevo; no se cambió nada.",
-  "receita_returned": "La edición anterior de {name} {year}, que una ejecución interrumpida dejó en una carpeta de trabajo, volvió a su lugar."
+  "receita_returned": "La edición anterior de {name} {year}, que una ejecución interrumpida dejó en una carpeta de trabajo, volvió a su lugar.",
+  "receita_not_removed": "{name} no se quitó. No se pudo borrar nada en {path}, porque falta la lista de los archivos que esta entrada puso allí; el programa, su entrada de menú y sus opciones guardadas se dejaron como estaban.",
+  "receita_options_stay": "No se pudieron borrar las opciones guardadas del programa: siguen en {path}. Sus declaraciones y todos sus demás datos están en {data}, intactos."
 }

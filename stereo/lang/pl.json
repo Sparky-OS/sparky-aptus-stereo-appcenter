@@ -181,5 +181,7 @@
   "receita_yours": "Twój plik {mine} ma nazwę pliku nowej wersji; zachowano oba, a Twój nazywa się teraz {kept}.",
   "receita_options_cleared": "Zapisane opcje programu zostały wyczyszczone, więc zapisany w nich błąd zniknął. Twoje deklaracje i wszystkie inne Twoje dane są w {data}, nietknięte.",
   "receita_running": "{name} jest otwarty. Zamknij go i spróbuj ponownie; nic nie zmieniono.",
-  "receita_returned": "Poprzednia wersja {name} {year}, pozostawiona w folderze roboczym przez przerwane uruchomienie, wróciła na swoje miejsce."
+  "receita_returned": "Poprzednia wersja {name} {year}, pozostawiona w folderze roboczym przez przerwane uruchomienie, wróciła na swoje miejsce.",
+  "receita_not_removed": "{name} nie został usunięty. W {path} nic nie dało się skasować, bo brakuje listy plików, które ten wpis tam umieścił; program, jego wpis w menu i zapisane opcje zostały bez zmian.",
+  "receita_options_stay": "Nie udało się skasować zapisanych opcji programu: nadal są w {path}. Twoje deklaracje i wszystkie inne twoje dane są nietknięte w {data}."
 }

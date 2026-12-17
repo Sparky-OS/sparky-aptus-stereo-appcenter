@@ -181,5 +181,7 @@
   "receita_yours": "Eine Datei von Ihnen, {mine}, hat den Namen einer Datei der neuen Ausgabe; beide bleiben erhalten, Ihre heißt jetzt {kept}.",
   "receita_options_cleared": "Die gespeicherten Optionen des Programms wurden zurückgesetzt, ein darin gespeicherter Fehler ist damit weg. Ihre Erklärungen und alle Ihre übrigen Daten liegen unberührt in {data}.",
   "receita_running": "{name} ist geöffnet. Schließen Sie es und versuchen Sie es erneut; es wurde nichts geändert.",
-  "receita_returned": "Die frühere Ausgabe von {name} {year}, die ein abgebrochener Lauf in einem Arbeitsordner zurückließ, ist wieder an ihrem Platz."
+  "receita_returned": "Die frühere Ausgabe von {name} {year}, die ein abgebrochener Lauf in einem Arbeitsordner zurückließ, ist wieder an ihrem Platz.",
+  "receita_not_removed": "{name} wurde nicht entfernt. In {path} konnte nichts gelöscht werden, weil die Liste der Dateien fehlt, die dieser Eintrag dort abgelegt hat; das Programm, sein Menüeintrag und seine gespeicherten Optionen blieben, wie sie waren.",
+  "receita_options_stay": "Die gespeicherten Optionen des Programms konnten nicht gelöscht werden: Sie liegen noch in {path}. Ihre Erklärungen und alle Ihre anderen Daten liegen unberührt in {data}."
 }

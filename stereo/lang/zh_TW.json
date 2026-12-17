@@ -181,5 +181,7 @@
   "receita_yours": "您的檔案 {mine} 與新版本的檔案同名；兩者都已保留，您的檔案現名為 {kept}。",
   "receita_options_cleared": "程式已儲存的選項已清除，儲存在其中的故障隨之消失。您的申報表和所有其他資料都完好地保存在 {data}。",
   "receita_running": "{name} 正在執行。請先關閉它，然後重試；未作任何變更。",
-  "receita_returned": "被中斷的執行遺留在工作資料夾中的 {name} {year} 原有版本已放回原位。"
+  "receita_returned": "被中斷的執行遺留在工作資料夾中的 {name} {year} 原有版本已放回原位。",
+  "receita_not_removed": "未移除 {name}。{path} 中什麼也無法刪除，因為缺少本項目放在那裡的檔案清單；程式、選單項目與已儲存的選項都維持原樣。",
+  "receita_options_stay": "無法刪除程式已儲存的選項：它們仍在 {path}。您的申報書與其他所有資料都在 {data}，原封未動。"
 }

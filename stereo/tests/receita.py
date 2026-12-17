@@ -693,7 +693,8 @@ class Way(unittest.TestCase):
         files = self.person_files(folder)
         (folder / makers.Receita.PLACED).unlink()
         maker = self.maker()
-        maker.remove()
+        with self.assertRaisesRegex(makers.Refused, 'was not removed'):
+            maker.remove()
         self.assert_theirs(folder, files)
         self.assertTrue((folder / 'irpf.jar').is_file())
         # a reinstall: the earlier folder stays in its work folder, the new edition is in place
@@ -776,6 +777,119 @@ class Way(unittest.TestCase):
         self.assert_theirs(folder, files)
         self.assertFalse((folder.parent / '.aptus.old').exists())
 
+    def kept_without_list(self, maker, folder):
+        """A reinstall of an edition whose list is missing keeps the earlier one in its work folder; the year's folder is gone after
+        a removal of the new one: the state the second review reproduced."""
+        base = folder.parent
+        work = base / '.aptus.kept1'
+        work.mkdir()
+        shutil.copytree(folder, work / 'IRPF2026', symlinks=True)
+        (work / 'IRPF2026' / maker.PLACED).unlink()
+        (work / 'IRPF2026' / 'recibo.pdf').write_bytes(b'arquivo de teste, sem dados de pessoa alguma\n')
+        return work / 'IRPF2026'
+
+    def test_an_edition_kept_because_its_list_is_missing_is_never_deleted_by_a_later_run(self):
+        folder, inode, entry, before = self.working_edition()
+        maker = self.maker()
+        kept = self.kept_without_list(maker, folder)
+        # first removal: the year's folder is ours and complete, the kept edition has no list: it stays
+        maker.remove()
+        self.assertTrue((kept / 'recibo.pdf').is_file())
+        # the next removal (the year has no folder now) and the next installation must not take it for a stage cut before a swap
+        maker.remove()
+        self.assertTrue((kept / 'recibo.pdf').is_file())
+        self.assertTrue((kept / 'irpf.jar').is_file())
+        maker.install(maker.checked(maker.resolve()))
+        self.assertTrue((kept / 'recibo.pdf').is_file())
+        self.assertTrue((folder / 'irpf.jar').is_file())
+
+    def test_a_stage_cut_before_its_swap_goes_by_its_list_and_keeps_what_is_not_listed(self):
+        folder, inode, entry, before = self.working_edition()
+        maker = self.maker()
+        base = folder.parent
+        stage = base / '.aptus.cut' / 'IRPF2027'
+        stage.mkdir(parents=True)
+        (stage / maker.MARK).write_text('year=2027\nversion=1.0\n')
+        (stage / 'irpf.jar').write_text('a stage')
+        maker.write_placed(stage)
+        (stage / 'note.txt').write_text('arquivo de teste, sem dados de pessoa alguma')
+        maker.return_previous()
+        self.assertFalse((stage / 'irpf.jar').exists())
+        self.assertTrue((stage / 'note.txt').is_file())
+
+    def test_a_removal_that_deleted_nothing_does_not_say_it_removed_the_program(self):
+        folder, inode, entry, before = self.working_edition()
+        (folder / makers.Receita.PLACED).unlink()
+        options = self.home.joinpath(*makers.Receita.OPTIONS)
+        options.mkdir(parents=True)
+        (options / 'prefs.xml').write_text('<map/>')
+        maker = self.maker()
+        with self.assertRaises(makers.Refused) as said:
+            maker.remove()
+        self.assertIn(str(folder), str(said.exception))
+        self.assertTrue((folder / 'irpf.jar').is_file())
+        self.assertTrue(entry.is_file())
+        self.assertTrue((options / 'prefs.xml').is_file())
+        self.assertEqual(maker.report(), maker.report())
+        self.assertTrue(maker.present())
+
+    def test_with_two_years_one_removed_and_one_not_both_are_said_and_the_options_stay(self):
+        folder, inode, entry, before = self.working_edition()
+        maker = self.maker()
+        other = folder.parent / 'IRPF2025'
+        other.mkdir()
+        (other / maker.MARK).write_text('year=2025\nversion=1.9\n')
+        (other / 'irpf.jar').write_text('last year')      # no list of placed files
+        options = self.home.joinpath(*maker.OPTIONS)
+        options.mkdir(parents=True)
+        (options / 'prefs.xml').write_text('<map/>')
+        with self.assertRaises(makers.Refused) as said:
+            maker.remove()
+        self.assertIn(str(other), str(said.exception))
+        self.assertNotIn(str(folder), str(said.exception))
+        self.assertFalse((folder / 'irpf.jar').exists())
+        self.assertTrue((other / 'irpf.jar').is_file())
+        self.assertTrue((options / 'prefs.xml').is_file())
+
+    def test_the_options_are_said_cleared_only_when_they_are_gone(self):
+        folder, inode, entry, before = self.working_edition()
+        maker = self.maker()
+        options = self.home.joinpath(*maker.OPTIONS)
+        options.mkdir(parents=True)
+        (options / 'prefs.xml').write_text('<map/>')
+        out = io.StringIO()
+        options.chmod(0o500)
+        try:
+            with patch('sys.stdout', out):
+                maker.remove()
+        finally:
+            options.chmod(0o700)
+        if os.geteuid() != 0:
+            self.assertTrue((options / 'prefs.xml').is_file())
+            self.assertIn(str(options), out.getvalue())
+            self.assertNotIn('were cleared', out.getvalue())
+
+    def test_an_open_program_is_told_before_the_download(self):
+        folder, inode, entry, before = self.working_edition()
+        maker = self.maker()
+        release = maker.checked(maker.resolve())
+        before_asked = len(self.host.asked)
+        with patch.object(makers.Receita, 'running', return_value=True):
+            with self.assertRaisesRegex(makers.Refused, 'is open'):
+                maker.install(release)
+        self.assertEqual([a for a in self.host.asked[before_asked:] if a.startswith('GET')], [])
+        self.assertEqual(list(folder.parent.glob('.aptus.*')), [])
+
+    def test_a_damaged_options_file_that_stops_the_program_goes_with_a_reinstall(self):
+        folder, inode, entry, before = self.working_edition()
+        maker = self.maker()
+        options = self.home.joinpath(*maker.OPTIONS)
+        options.mkdir(parents=True)
+        (options / 'prefs.xml').write_bytes(b'<map><entry key="x" value=\x00\xff broken')
+        maker.install(maker.checked(maker.resolve()))
+        self.assertFalse(options.exists())
+        self.assertTrue(maker.check(folder)[0])
+
     def test_the_two_app_centers_share_one_record_one_lock_and_one_work_folder_name(self):
         base = self.home / '.local/share/receita-federal'
         # an edition as SparkyLinux's app center writes it: key=value lines
@@ -817,7 +931,7 @@ class Way(unittest.TestCase):
             if 'receita_note' not in data:
                 continue
             self.assertNotIn('receita_silent_kept', data, path.name)
-            for key, holes in (('receita_silent', ('{why}',)), ('receita_busy', ('{name}',)), ('receita_unchecked', ('{why}',)), ('receita_tested', ('{java}',)), ('receita_move', ('{name}',)), ('receita_kept_work', ('{path}',)), ('receita_returned', ('{year}',)), ('receita_not_returned', ('{path}', '{place}')), ('receita_no_list', ('{path}',)), ('receita_data_stays', ('{path}',)), ('receita_yours', ('{mine}', '{kept}')), ('receita_options_cleared', ('{data}',)), ('receita_running', ('{name}',))):
+            for key, holes in (('receita_silent', ('{why}',)), ('receita_busy', ('{name}',)), ('receita_unchecked', ('{why}',)), ('receita_tested', ('{java}',)), ('receita_move', ('{name}',)), ('receita_kept_work', ('{path}',)), ('receita_returned', ('{year}',)), ('receita_not_returned', ('{path}', '{place}')), ('receita_no_list', ('{path}',)), ('receita_data_stays', ('{path}',)), ('receita_yours', ('{mine}', '{kept}')), ('receita_options_cleared', ('{data}',)), ('receita_running', ('{name}',)), ('receita_not_removed', ('{name}', '{path}')), ('receita_options_stay', ('{path}', '{data}'))):
                 for hole in holes:
                     self.assertIn(hole, data[key], (path.name, key))
             self.assertNotIn('nobody', data['receita_note'].lower())

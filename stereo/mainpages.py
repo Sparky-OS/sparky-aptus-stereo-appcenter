@@ -60,6 +60,8 @@ def render(row, removed=False):
         return render_store(row, text, main, e)
     if row['kind'] == 'maker':
         return render_maker(row, text, main, e, removed)
+    if row['kind'] == 'signed-deb':
+        return render_signed_deb(row, text, main, e)
     # a maker's tree (Betterbird's archive, ORDER 70) is installed when every pinned file is in place, as on the stereo pages
     download = credited_download(row)
     if download:
@@ -251,6 +253,57 @@ def render_maker(row, text, main, e, removed=False):
 <p>{e(text[row['verify_note']])}</p>{removal}
 <p>{e(row['author'])} · {e(text[row['licence']['note']] if 'note' in row['licence'] else row['licence']['name'])}</p>{facts}{needs}
 <p>{e(status)}</p>{newer}
+<div style="color:#9a1818;white-space:pre-wrap">{e(errors)}</div>{lines}<p>{button}</p>''')
+
+
+def render_signed_deb(row, text, main, e):
+    """A program whose maker publishes a signed Debian package (signeddeb.py): what it is, who makes it, its licence, that the
+    package is installed for the whole computer with apt, what is verified; then, read from the maker just now, the release and
+    its size, the tools and the metered notice. Installed: its version and Uninstall (and Install again, which reads the maker's
+    current release). Nothing on the card names a version or size of ours."""
+    import makers
+    import signeddeb
+    version = signeddeb.installed_version(row)
+    errors = problem_text(PACKAGE, row['id'])
+    facts, lines, needs = '', '', ''
+    try:
+        release = signeddeb.resolve(row, signeddeb.reader_account())
+    except makers.Refused as error:
+        release, errors = None, errors if str(error) in errors else '\n'.join(filter(None, [errors, str(error)]))
+    downloads = []
+    if release:
+        facts = '<p>' + e(makers.size_text(release)) + '</p>'
+        downloads.append(dict(package=row['name'], version=release['version'], size=release['size'], source=release['source']))
+    if version is None:
+        try:
+            found = tools.plan(row)
+        except tools.Refused as error:
+            found, errors = None, errors if str(error) in errors else '\n'.join(filter(None, [errors, str(error)]))
+        if found:
+            downloads.append(tools.download(found))
+            needs = ''.join('<p class="tools">' + e(line) + '</p>' for line in tools.lines(row, found))
+    if downloads:
+        reader = install_downloads()
+        import apt_pkg
+        apt_pkg.init_config()
+        mode, problem = reader.announce_mode(apt_pkg.config.find(reader.OPTION, ''))
+        if problem:
+            raise RuntimeError(problem)
+        notice = reader.assess(downloads, mode, 'asked')
+        lines = ''.join('<p>' + e(line) + '</p>' for line in notice['text'][:-1]) if notice['announce'] else ''
+    status = text['maker_installed_status'].format(version=version) if version else text['absent']
+    # Install (or Install again, which reads the maker's current release) only while the release could be read: a card with no size
+    # to say has no button that would download it
+    button = ''
+    if release:
+        button = f'<a class="buttonmenu" href="aptus://debinst_{row["id"]}">{e(text["reinstall" if version else "install"])}</a>'
+    if version:
+        button += f' <a class="buttonmenu" href="aptus://debremo_{row["id"]}">{e(text["remove"])}</a>'
+    notes = ''.join(f'<p>{e(text[key])}</p>' for key in row.get('notes', []))
+    return in_page(row, text, main, e, f'''<p><b>{e(row['name'])}</b></p><p>{e(text[row['note']])}</p>{notes}
+<p>{e(text[row['how']])}</p><p>{e(text[row['verify_note']])}</p><p>{e(text[row['removal_note']])}</p>
+<p>{e(row['author'])} · {e(row['licence']['name'])}</p>{facts}{needs}
+<p>{e(status)}</p>
 <div style="color:#9a1818;white-space:pre-wrap">{e(errors)}</div>{lines}<p>{button}</p>''')
 
 

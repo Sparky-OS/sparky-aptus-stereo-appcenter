@@ -183,5 +183,13 @@
   "receita_running": "{name} está aberto. Feche-o e tente de novo; nada foi alterado.",
   "receita_returned": "A edição anterior de {name} {year}, deixada em uma pasta de trabalho por uma execução interrompida, voltou ao seu lugar.",
   "receita_not_removed": "{name} não foi removido. Nada pôde ser apagado em {path}, porque a lista dos arquivos que esta entrada colocou lá está ausente; o programa, sua entrada de menu e suas opções salvas foram deixados como estavam.",
-  "receita_options_stay": "As opções salvas do programa não puderam ser apagadas: ainda estão em {path}. Suas declarações e todos os outros dados seus estão em {data}, intactos."
+  "receita_options_stay": "As opções salvas do programa não puderam ser apagadas: ainda estão em {path}. Suas declarações e todos os outros dados seus estão em {data}, intactos.",
+  "openlogi_note": "O OpenLogi configura mouses, teclados, webcams e luzes Litra da Logitech sem precisar de conta. O Solaar continua disponível: feche o Solaar antes de abrir o OpenLogi, como o guia de instalação do próprio OpenLogi recomenda, porque os dois falam com o mesmo receptor.",
+  "openlogi_how": "O Stereo APTus instala a versão atual do OpenLogi para o computador inteiro com o apt, como o pacote openlogi, do mesmo jeito que o instalador do próprio OpenLogi. Ele não guarda cópia nem número de versão do OpenLogi: “Instalar de novo” lê a versão mais recente com o autor.",
+  "openlogi_verify": "Antes de instalar qualquer coisa, o pacote é conferido com a assinatura que o OpenLogi publica para ele (minisign, chave pública RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF, a chave do script de instalação do OpenLogi) e com a sua linha no SHA256SUMS do OpenLogi.",
+  "openlogi_keep": "Remover o OpenLogi não mexe nas suas configurações e perfis do OpenLogi na sua pasta pessoal.",
+  "openlogi_newer": "O {name} {installed} já está instalado e é mais novo que a versão encontrada agora ({version}); foi deixado como está.",
+  "openlogi_done": "O {name} {version} está instalado. Abra-o pelo menu ou rode openlogi-desktop. O agente em segundo plano dele não é iniciado por você.",
+  "signature_failed": "{name}: o pacote não confere com a assinatura que o autor publicou para ele. Foi apagado e nada foi instalado. Tente de novo; se acontecer outra vez, não instale.",
+  "vendor_architecture": "O {name} não tem pacote para {architecture} no autor. Nada foi instalado."
 }

@@ -183,5 +183,13 @@
   "receita_running": "{name} is open. Close it, then try again; nothing was changed.",
   "receita_returned": "The earlier edition of {name} {year}, left in a work folder by a run that was cut off, is back in its place.",
   "receita_not_removed": "{name} was not removed. Nothing could be deleted in {path}, because the list of the files this entry placed there is missing; the program, its menu entry and its saved options were left as they are.",
-  "receita_options_stay": "The program’s saved options could not be deleted: they are still in {path}. Your declarations and all other data of yours are in {data}, untouched."
+  "receita_options_stay": "The program’s saved options could not be deleted: they are still in {path}. Your declarations and all other data of yours are in {data}, untouched.",
+  "openlogi_note": "OpenLogi sets up Logitech mice, keyboards, webcams and Litra lights without an account. Solaar stays available: quit Solaar before starting OpenLogi, as OpenLogi’s own installation guide advises, because both talk to the same receiver.",
+  "openlogi_how": "Stereo APTus installs OpenLogi’s current release for the whole computer with apt, as the package openlogi, the way OpenLogi’s own installer does. It keeps no copy and no version of OpenLogi: Install again reads the newest release from its maker.",
+  "openlogi_verify": "Before anything is installed, the package is checked against the signature OpenLogi publishes for it (minisign, public key RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF, the key in OpenLogi’s own install script) and against its entry in OpenLogi’s SHA256SUMS.",
+  "openlogi_keep": "Removing OpenLogi leaves your OpenLogi settings and profiles in your home folder untouched.",
+  "openlogi_newer": "{name} {installed} is already installed and is newer than the release found now ({version}), so it was left as it is.",
+  "openlogi_done": "{name} {version} is installed. Start it from the menu, or run openlogi-desktop. Its background agent is not started for you.",
+  "signature_failed": "{name}: the package does not match the signature its maker published for it. It was deleted and nothing was installed. Try again; if it happens again, do not install it.",
+  "vendor_architecture": "{name} has no package for {architecture} at its maker. Nothing was installed."
 }

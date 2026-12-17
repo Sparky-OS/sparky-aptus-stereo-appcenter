@@ -183,5 +183,13 @@
   "receita_running": "{name} est ouvert. Fermez-le puis réessayez ; rien n’a été modifié.",
   "receita_returned": "L’édition précédente de {name} {year}, laissée dans un dossier de travail par une exécution interrompue, est de retour à sa place.",
   "receita_not_removed": "{name} n’a pas été supprimé. Rien n’a pu être effacé dans {path}, car la liste des fichiers que cette entrée y a placés est absente ; le programme, son entrée de menu et ses options enregistrées ont été laissés tels quels.",
-  "receita_options_stay": "Les options enregistrées du programme n’ont pas pu être effacées : elles sont toujours dans {path}. Vos déclarations et toutes vos autres données sont dans {data}, intactes."
+  "receita_options_stay": "Les options enregistrées du programme n’ont pas pu être effacées : elles sont toujours dans {path}. Vos déclarations et toutes vos autres données sont dans {data}, intactes.",
+  "openlogi_note": "OpenLogi configure les souris, claviers, webcams et lampes Litra de Logitech sans compte. Solaar reste disponible : quittez Solaar avant de lancer OpenLogi, comme le conseille le guide d’installation d’OpenLogi, car les deux parlent au même récepteur.",
+  "openlogi_how": "Stereo APTus installe la version actuelle d’OpenLogi pour tout l’ordinateur avec apt, sous la forme du paquet openlogi, comme le fait l’installateur d’OpenLogi lui-même. Il ne garde ni copie ni numéro de version d’OpenLogi : « Installer à nouveau » lit la version la plus récente chez son auteur.",
+  "openlogi_verify": "Avant toute installation, le paquet est vérifié avec la signature qu’OpenLogi publie pour lui (minisign, clé publique RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF, la clé du script d’installation d’OpenLogi) et avec son entrée dans le SHA256SUMS d’OpenLogi.",
+  "openlogi_keep": "Désinstaller OpenLogi laisse intacts vos réglages et profils OpenLogi dans votre dossier personnel.",
+  "openlogi_newer": "{name} {installed} est déjà installé et plus récent que la version trouvée maintenant ({version}) ; il a été laissé tel quel.",
+  "openlogi_done": "{name} {version} est installé. Lancez-le depuis le menu ou avec openlogi-desktop. Son agent en arrière-plan n’est pas démarré pour vous.",
+  "signature_failed": "{name} : le paquet ne correspond pas à la signature que son auteur a publiée pour lui. Il a été supprimé et rien n’a été installé. Réessayez ; si cela se reproduit, ne l’installez pas.",
+  "vendor_architecture": "{name} n’a pas de paquet pour {architecture} chez son auteur. Rien n’a été installé."
 }

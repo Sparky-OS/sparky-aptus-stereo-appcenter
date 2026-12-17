@@ -344,5 +344,31 @@
     "update_note": "receita_update",
     "verify_note": "receita_verify",
     "removal_note": "receita_keep"
-  }
+  },
+{
+ "id": "openlogi",
+ "name": "OpenLogi",
+ "section": "main",
+ "page": "accessories-devices.html",
+ "key": "accdev",
+ "kind": "signed-deb",
+ "maker": "openlogi",
+ "author": "AprilNEA",
+ "package": "openlogi",
+ "command": "openlogi-desktop",
+ "source_page": "https://github.com/AprilNEA/OpenLogi/releases",
+ "signer": "RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF",
+ "key_source": "https://github.com/AprilNEA/OpenLogi/blob/main/packaging/linux/install.sh",
+ "tools": [
+  "minisign"
+ ],
+ "licence": {
+  "name": "MIT OR Apache-2.0",
+  "holder": "AprilNEA and OpenLogi's contributors"
+ },
+ "note": "openlogi_note",
+ "how": "openlogi_how",
+ "verify_note": "openlogi_verify",
+ "removal_note": "openlogi_keep"
+}
 ]

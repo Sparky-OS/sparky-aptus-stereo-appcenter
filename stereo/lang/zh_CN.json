@@ -183,5 +183,13 @@
   "receita_running": "{name} 正在运行。请先关闭它，然后重试；未作任何更改。",
   "receita_returned": "被中断的运行遗留在工作文件夹中的 {name} {year} 原有版本已放回原位。",
   "receita_not_removed": "未删除 {name}。{path} 中什么也没能删除，因为缺少本条目放在那里的文件清单；程序、菜单项和已保存的选项都保持原样。",
-  "receita_options_stay": "无法删除程序已保存的选项：它们仍在 {path}。您的申报表和其他所有数据都在 {data}，原封未动。"
+  "receita_options_stay": "无法删除程序已保存的选项：它们仍在 {path}。您的申报表和其他所有数据都在 {data}，原封未动。",
+  "openlogi_note": "OpenLogi 无需账户即可设置罗技鼠标、键盘、网络摄像头和 Litra 灯。Solaar 仍可使用：按 OpenLogi 自己的安装指南建议，启动 OpenLogi 之前请先退出 Solaar，因为两者使用同一个接收器。",
+  "openlogi_how": "Stereo APTus 像 OpenLogi 自己的安装程序那样，用 apt 把 OpenLogi 的当前版本作为 openlogi 软件包安装到整台电脑。它不保存 OpenLogi 的副本或版本号：“再次安装”会从作者处读取最新版本。",
+  "openlogi_verify": "安装任何内容之前，会用 OpenLogi 为该软件包发布的签名（minisign，公钥 RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF，即 OpenLogi 安装脚本中的密钥）以及它在 OpenLogi 的 SHA256SUMS 中的条目来检查软件包。",
+  "openlogi_keep": "卸载 OpenLogi 不会改动您主文件夹中的 OpenLogi 设置和配置文件。",
+  "openlogi_newer": "{name} {installed} 已安装，且比现在找到的版本（{version}）更新，所以保持原样。",
+  "openlogi_done": "{name} {version} 已安装。请从菜单启动，或运行 openlogi-desktop。它的后台代理不会替您启动。",
+  "signature_failed": "{name}：软件包与其作者发布的签名不符。已将其删除，没有安装任何内容。请重试；若再次发生，请不要安装。",
+  "vendor_architecture": "{name} 的作者没有提供适用于 {architecture} 的软件包。没有安装任何内容。"
 }

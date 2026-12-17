@@ -119,3 +119,10 @@ The card says in the ten languages what they are, that they are Anthropic's work
 The app center depends on nothing of it.
 
 A removal that could delete nothing (the list of placed files is missing) is a failure that says where the program is; its menu entry and saved options stay. An earlier edition kept in a work folder because its list is missing is deleted only by its list, never as a whole folder.
+
+OpenLogi is an entry of the kind "signed-deb" on Accessories, Devices (row 793, 0.1.29; first made in ORDER 27, 0.1.18, with a pinned release).
+Nothing of its release is written in this package: no version, no size, no checksum. `makers.py` (class OpenLogi) reads, as an account with no rights, the page the maker's own installer reads (https://github.com/AprilNEA/OpenLogi/releases/latest, where it redirects) and the three sizes from the host; no code host API is used, so its hourly limit does not apply, and every HTTP answer is said for what it is.
+`signeddeb.py` copies the three files (the package, its minisign signature, the release's SHA256SUMS) into a folder no one else can enter, verifies the copies as the maker's installer does (the signature against the maker's key, written in the row as its "signer", then exactly one valid SHA256SUMS entry), and installs the verified copy with `apt-get --no-remove`.
+minisign comes at install time (the row's tools; the app center depends on none of them), run from apt's authenticated archives before it is installed, so a rejected package leaves the packages and dpkg's log as they were.
+A copy the maker's own update put there, newer than the release found, is left as it is and said. Removal is apt's; the person's OpenLogi settings stay.
+`actions/entry size openlogi` says the size from the maker now (Hardware Setup shows it in its plan); `actions/entry openlogi install` is the one implementation of the verified download that Hardware Setup uses.

@@ -183,5 +183,13 @@
   "receita_running": "{name} jest otwarty. Zamknij go i spróbuj ponownie; nic nie zmieniono.",
   "receita_returned": "Poprzednia wersja {name} {year}, pozostawiona w folderze roboczym przez przerwane uruchomienie, wróciła na swoje miejsce.",
   "receita_not_removed": "{name} nie został usunięty. W {path} nic nie dało się skasować, bo brakuje listy plików, które ten wpis tam umieścił; program, jego wpis w menu i zapisane opcje zostały bez zmian.",
-  "receita_options_stay": "Nie udało się skasować zapisanych opcji programu: nadal są w {path}. Twoje deklaracje i wszystkie inne twoje dane są nietknięte w {data}."
+  "receita_options_stay": "Nie udało się skasować zapisanych opcji programu: nadal są w {path}. Twoje deklaracje i wszystkie inne twoje dane są nietknięte w {data}.",
+  "openlogi_note": "OpenLogi konfiguruje myszy, klawiatury, kamery internetowe i lampy Litra firmy Logitech bez konta. Solaar nadal jest dostępny: zamknij Solaar przed uruchomieniem OpenLogi, jak radzi instrukcja instalacji samego OpenLogi, bo oba programy rozmawiają z tym samym odbiornikiem.",
+  "openlogi_how": "Stereo APTus instaluje bieżące wydanie OpenLogi dla całego komputera za pomocą apt, jako pakiet openlogi, tak jak robi to instalator samego OpenLogi. Nie przechowuje kopii ani numeru wersji OpenLogi: „Zainstaluj ponownie” czyta najnowsze wydanie od autora.",
+  "openlogi_verify": "Przed instalacją pakiet jest sprawdzany z podpisem, który OpenLogi publikuje dla niego (minisign, klucz publiczny RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF, klucz ze skryptu instalacyjnego OpenLogi) oraz z jego wpisem w SHA256SUMS OpenLogi.",
+  "openlogi_keep": "Usunięcie OpenLogi nie rusza ustawień i profili OpenLogi w Twoim katalogu domowym.",
+  "openlogi_newer": "{name} {installed} jest już zainstalowany i jest nowszy niż znalezione teraz wydanie ({version}), więc zostawiono go bez zmian.",
+  "openlogi_done": "{name} {version} jest zainstalowany. Uruchom go z menu albo poleceniem openlogi-desktop. Jego agent w tle nie jest uruchamiany za Ciebie.",
+  "signature_failed": "{name}: pakiet nie zgadza się z podpisem opublikowanym przez jego autora. Został usunięty i nic nie zainstalowano. Spróbuj ponownie; jeśli się powtórzy, nie instaluj go.",
+  "vendor_architecture": "{name} nie ma u autora pakietu dla {architecture}. Nic nie zainstalowano."
 }

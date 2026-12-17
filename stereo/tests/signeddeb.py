@@ -1,0 +1,424 @@
+#!/usr/bin/python3
+"""The entry kind "signed-deb" (signeddeb.py, makers.OpenLogi): a program whose maker publishes a signed Debian package, installed
+from the maker's current release, verified the way the maker's installer verifies it. Nothing of the release is pinned here.
+
+The maker's host is replaced by a fixture release made in the test: a tiny package named openlogi, signed with a key generated
+here (real minisign, real dpkg-deb), and the release's SHA256SUMS. The red controls are the green case with one thing changed:
+the package's bytes, the key, the digest list, the package's name, a newer copy already installed. The real host is read by the
+rig rows, not by this file."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SOURCE = Path(sys.argv.pop(1)).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SOURCE))
+sys.path.append(str(Path(__file__).resolve().parent))
+import layout
+layout.reader(SOURCE)
+import common
+SOURCE = layout.assembled(SOURCE)
+sys.path.insert(0, str(SOURCE))
+common.BASE = SOURCE
+common.LANGDIR = SOURCE / 'lang'
+os.environ['LANG'] = 'en_US.UTF-8'
+os.environ.pop('LC_ALL', None)
+os.environ.pop('LANGUAGE', None)
+import catalogue
+import makers
+import signeddeb
+makers.BASE = SOURCE
+
+ROW = catalogue.entry('openlogi')
+REQUIRED = ('en', 'pl', 'pt_BR', 'fr', 'de', 'es', 'ja', 'ko', 'zh_CN', 'zh_TW')
+KEYS = ('openlogi_note', 'openlogi_how', 'openlogi_verify', 'openlogi_keep', 'openlogi_newer', 'openlogi_done',
+        'signature_failed', 'vendor_architecture')
+VERSION = '7.6.5'
+ARCH = makers.OpenLogi(Path('/nonexistent'), ROW).architecture() or 'amd64'
+REAL_RUN = subprocess.run
+
+
+def text(key, **fields):
+    return json.loads((SOURCE / 'lang/en.json').read_text())[key].format(**fields)
+
+
+def make_deb(folder, version=VERSION, package='openlogi', architecture=ARCH):
+    root = Path(folder) / ('root-' + version + package)
+    (root / 'DEBIAN').mkdir(parents=True)
+    (root / 'usr/bin').mkdir(parents=True)
+    (root / 'usr/bin/openlogi-desktop').write_text('#!/bin/sh\necho fixture\n')
+    (root / 'DEBIAN/control').write_text(f'Package: {package}\nVersion: {version}\nArchitecture: {architecture}\n'
+                                         'Maintainer: Fixture <fixture@example.invalid>\nDescription: fixture\n')
+    out = Path(folder) / f'openlogi-v{version}-linux-{architecture}.deb'
+    REAL_RUN(['/usr/bin/dpkg-deb', '--build', '--root-owner-group', str(root), str(out)], check=True, capture_output=True)
+    return out
+
+
+class Release:
+    """A fixture release: the three files of the maker's page for one version, signed with a key made here."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.secret, self.public = self.folder / 'k.sec', self.folder / 'k.pub'
+        REAL_RUN(['/usr/bin/minisign', '-G', '-W', '-f', '-s', str(self.secret), '-p', str(self.public)], check=True,
+                 capture_output=True)
+        self.key = self.public.read_text().splitlines()[1]
+        self.build()
+
+    def build(self, version=VERSION):
+        self.version = version
+        self.deb = make_deb(self.folder, version)
+        REAL_RUN(['/usr/bin/minisign', '-S', '-W', '-s', str(self.secret), '-m', str(self.deb)], check=True, capture_output=True)
+        self.sums = self.folder / 'SHA256SUMS'
+        self.sums.write_text(hashlib.sha256(self.deb.read_bytes()).hexdigest() + '  ' + self.deb.name + '\n')
+
+    @property
+    def files(self):
+        return [self.deb, Path(str(self.deb) + '.minisig'), self.sums]
+
+    def record(self):
+        row = makers.OpenLogi(Path('/nonexistent'), ROW)
+        names = row.names(self.version, ARCH)
+        return dict(version=self.version, architecture=ARCH, host='github.com', source=row.url(self.version, names[0]),
+                    files=[dict(name=name, url=row.url(self.version, name), size=path.stat().st_size)
+                           for name, path in zip(names, self.files)],
+                    size=sum(path.stat().st_size for path in self.files))
+
+
+def fixture_fetch(release):
+    """makers.run_as replaced: the account's fetch puts the release's files in the folder it was given."""
+    def run_as(user, command, row, stdin=None, echo=False, extra=()):
+        if command == 'fetch':
+            for path in release.files:
+                shutil.copyfile(path, Path(extra[0]) / path.name)
+            return '{}'
+        raise AssertionError(command)
+    return run_as
+
+
+class Change(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.release = Release(self.tmp.name)
+        self.row = dict(ROW, signer=self.release.key)
+        self.log = []
+        user = type('User', (), dict(pw_uid=os.getuid(), pw_gid=os.getgid(), pw_name='x', pw_dir='/nonexistent'))
+        self.user = user
+        self.verifier = patch.object(signeddeb.tools, 'staged_command', self.staged)
+        self.verifier.start()
+        self.addCleanup(self.verifier.stop)
+
+    def staged(self, row, command):
+        import contextlib
+
+        @contextlib.contextmanager
+        def manager():
+            yield '/usr/bin/' + command, os.environ
+        return manager()
+
+    def go(self, release=None, row=None, installed=None):
+        release = release or self.release
+        with patch.object(signeddeb.makers, 'run_as', fixture_fetch(release)), \
+                patch.object(signeddeb, 'installed_version', return_value=installed):
+            signeddeb.change(row or self.row, 'install', lambda: self.log.append('tools'), lambda command: self.log.append(command),
+                             release.record(), self.user)
+
+    def test_authentic_release_is_verified_before_the_tools_and_apt(self):
+        self.go()
+        self.assertEqual(self.log[0], 'tools')
+        command = self.log[1]
+        self.assertEqual(command[:2], ['/usr/bin/apt-get', '-y'])
+        for option in ('--no-remove', '--no-install-recommends', '--no-allow-unauthenticated'):
+            self.assertIn(option, command)
+        self.assertTrue(command[-1].endswith(f'openlogi-v{VERSION}-linux-{ARCH}.deb'))
+
+    def test_tampered_package_is_refused_with_its_own_sentence_and_nothing_runs(self):
+        with self.deb_bytes(b'x'):
+            with self.assertRaisesRegex(makers.Refused, 'does not match the signature'):
+                self.go()
+        self.assertEqual(self.log, [])
+
+    def test_wrong_key_is_refused(self):
+        other = Path(self.tmp.name) / 'other'
+        other.mkdir()
+        wrong = Release(other)
+        with self.assertRaisesRegex(makers.Refused, 'does not match the signature'):
+            self.go(row=dict(ROW, signer=wrong.key))
+        self.assertEqual(self.log, [])
+
+    def test_a_correct_signature_with_a_wrong_checksum_entry_is_refused(self):
+        self.release.sums.write_text('0' * 64 + '  ' + self.release.deb.name + '\n')
+        with self.assertRaisesRegex(makers.Refused, 'SHA-256'):
+            self.go()
+        self.assertEqual(self.log, [])
+
+    def test_a_checksum_list_without_the_file_or_with_it_twice_is_refused(self):
+        digest = hashlib.sha256(self.release.deb.read_bytes()).hexdigest()
+        for body in ('', f'{digest}  other.deb\n', f'{digest}  {self.release.deb.name}\n{digest}  {self.release.deb.name}\n',
+                     f'{digest[:-1]}  {self.release.deb.name}\n'):
+            self.release.sums.write_text(body)
+            with self.assertRaisesRegex(makers.Refused, 'SHA256SUMS'):
+                self.go()
+        self.assertEqual(self.log, [])
+
+    def test_a_package_of_another_name_is_refused(self):
+        other = Path(self.tmp.name) / 'name'
+        other.mkdir()
+        release = Release(other)
+        release.deb = make_deb(other, VERSION, package='something-else')
+        REAL_RUN(['/usr/bin/minisign', '-S', '-W', '-s', str(release.secret), '-m', str(release.deb)], check=True, capture_output=True)
+        release.sums.write_text(hashlib.sha256(release.deb.read_bytes()).hexdigest() + '  ' + release.deb.name + '\n')
+        with self.assertRaisesRegex(makers.Refused, 'package'):
+            self.go(release=release, row=dict(ROW, signer=release.key))
+        self.assertEqual(self.log, [])
+
+    def test_a_newer_copy_already_installed_is_left_and_said(self):
+        with patch('builtins.print') as printed:
+            self.go(installed='9.9.9')
+        self.assertEqual(self.log, [])
+        self.assertIn(text('openlogi_newer', name='OpenLogi', installed='9.9.9', version=VERSION),
+                      [call.args[0] for call in printed.call_args_list if call.args])
+
+    def test_the_same_or_an_older_copy_installed_is_installed_again(self):
+        for installed in (VERSION, '1.0.0'):
+            self.log.clear()
+            self.go(installed=installed)
+            self.assertEqual(self.log[0], 'tools')
+            self.assertEqual(len(self.log), 2)
+
+    def test_the_account_that_read_the_network_never_gives_a_file_after_the_check(self):
+        """What apt installs is the copy that was verified (in a folder of the administrator's), not the account's file."""
+        self.go()
+        self.assertIn('/verified/', self.log[1][-1])
+        self.assertNotIn('/net-', self.log[1][-1])
+
+    def test_remove_is_apts_own_and_touches_nothing_else(self):
+        signeddeb.change(self.row, 'remove', lambda: self.fail('tools'), lambda command: self.log.append(command))
+        self.assertEqual(self.log, [['/usr/bin/apt-get', '-y', 'remove', 'openlogi']])
+
+    def deb_bytes(self, extra):
+        import contextlib
+
+        @contextlib.contextmanager
+        def manager():
+            original = self.release.deb.read_bytes()
+            self.release.deb.write_bytes(original + extra)
+            try:
+                yield
+            finally:
+                self.release.deb.write_bytes(original)
+        return manager()
+
+
+class Nothing(unittest.TestCase):
+    def test_no_version_size_or_checksum_of_the_release_is_written_in_the_package(self):
+        for key in ('version', 'size', 'sha256', 'url', 'assets', 'public_key'):
+            self.assertNotIn(key, ROW)
+        for name in ('makers.py', 'signeddeb.py', 'main-entries.json', 'actions/entry', 'mainpages.py'):
+            body = (SOURCE / name).read_text()
+            self.assertNotRegex(body, r'v?0\.9\.0', name)
+            self.assertNotIn('21742764', body)
+            self.assertNotIn('a53d485ba25db1dc71c3d49f82eee0ce9ba8b449f05a50f110895b310ef2cefb', body)
+        self.assertEqual(ROW['signer'], 'RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF')
+
+    def test_the_page_and_action_ask_for_no_tool_of_the_app_center_package(self):
+        self.assertEqual(ROW['tools'], ['minisign'])
+
+    def test_ten_languages_hold_every_sentence(self):
+        for code in REQUIRED:
+            data = json.loads((SOURCE / 'lang' / (code + '.json')).read_text())
+            for key in KEYS:
+                self.assertTrue(data.get(key), (code, key))
+            self.assertIn('{name}', data['signature_failed'], code)
+            self.assertIn('{installed}', data['openlogi_newer'], code)
+            self.assertIn('RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF', data['openlogi_verify'], code)
+
+
+FAKE_CURL = r'''#!/usr/bin/python3
+import os, sys
+args = sys.argv[1:]
+dump = args[args.index('--dump-header') + 1] if '--dump-header' in args else None
+code = os.environ['FAKE_STATUS']
+if dump:
+    with open(dump, 'w') as stream:
+        stream.write(f"HTTP/2 {code}\r\n" + os.environ.get('FAKE_HEADERS', '').replace('|', '\r\n') + "\r\n\r\n")
+print(code, end='')
+sys.exit(int(os.environ.get('FAKE_EXIT', '0')))
+'''
+
+
+class Latest(unittest.TestCase):
+    """The maker's own way to name the latest release: where /releases/latest redirects, read as a page, not as an API."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        fake = Path(self.tmp.name) / 'curl'
+        fake.write_text(FAKE_CURL)
+        fake.chmod(0o755)
+        self.patch = patch.object(makers, 'CURL', [str(fake)] + makers.CURL[1:])
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.maker = makers.OpenLogi(Path('/nonexistent'), ROW)
+
+    def ask(self, status, headers='', code=0):
+        env = dict(FAKE_STATUS=str(status), FAKE_HEADERS=headers, FAKE_EXIT=str(code))
+        with patch.dict(os.environ, env):
+            return self.maker.latest()
+
+    def test_the_redirect_names_the_version(self):
+        base = 'https://github.com/AprilNEA/OpenLogi/releases/tag/'
+        self.assertEqual(self.ask(302, 'location: ' + base + 'v1.22.3'), '1.22.3')
+        self.assertEqual(self.ask(302, 'location: ' + base + 'v2.0.0-rc.1'), '2.0.0-rc.1')
+
+    def test_the_request_is_the_releases_page_and_is_not_followed(self):
+        seen = []
+        original = subprocess.run
+
+        def spy(argv, **kwargs):
+            seen.append(argv)
+            return original(argv, **kwargs)
+        with patch.object(makers.subprocess, 'run', spy):
+            self.ask(302, 'location: https://github.com/AprilNEA/OpenLogi/releases/tag/v1.0.0')
+        argv = seen[0]
+        self.assertEqual(argv[-1], 'https://github.com/AprilNEA/OpenLogi/releases/latest')
+        self.assertNotIn('--location', argv)
+        self.assertIn('--proto', argv)
+        self.assertFalse(any('api.github.com' in part for part in argv))
+
+    def test_a_redirect_to_anything_else_is_not_a_release(self):
+        for where in ('https://example.invalid/releases/tag/v1.0.0', 'https://github.com/AprilNEA/OpenLogi/releases/tag/latest',
+                      'https://github.com/AprilNEA/OpenLogi/releases/tag/v1.0', ''):
+            with self.assertRaisesRegex(makers.Refused, 'offers no release'):
+                self.ask(302, 'location: ' + where)
+
+    def test_every_answer_is_said_for_what_it_is(self):
+        with self.assertRaisesRegex(makers.Refused, 'refused this computer.s address \\(HTTP 429\\) and asks to try again after'):
+            self.ask(429, 'retry-after: 120')
+        with self.assertRaisesRegex(makers.Refused, 'refused this computer.s address \\(HTTP 403\\)'):
+            self.ask(403)
+        with self.assertRaisesRegex(makers.Refused, 'offers no release'):
+            self.ask(404)
+        with self.assertRaisesRegex(makers.Refused, 'error of its own \\(HTTP 503\\)'):
+            self.ask(503)
+        with self.assertRaisesRegex(makers.Refused, 'could not be reached \\(curl exit 6\\)'):
+            self.ask(0, code=6)
+        with self.assertRaisesRegex(makers.Refused, 'certificate'):
+            self.ask(0, code=60)
+
+    def test_an_unsupported_architecture_has_its_sentence_before_any_request(self):
+        with patch.object(makers.platform, 'machine', return_value='riscv64'), \
+                patch.object(makers.subprocess, 'run') as run:
+            with self.assertRaisesRegex(makers.Refused, 'riscv64'):
+                self.maker.resolve()
+            run.assert_not_called()
+
+    def test_resolve_reads_three_sizes_for_the_maker_s_own_file_names(self):
+        sizes = {}
+
+        def length(url, name):
+            sizes[url] = 100 + len(sizes)
+            return sizes[url]
+        with patch.object(makers.OpenLogi, 'latest', return_value='3.2.1'), patch.object(makers, 'length', length), \
+                patch.object(makers.platform, 'machine', return_value='x86_64'):
+            release = self.maker.resolve()
+        base = 'https://github.com/AprilNEA/OpenLogi/releases/download/v3.2.1/'
+        self.assertEqual([item['url'] for item in release['files']],
+                         [base + 'openlogi-v3.2.1-linux-amd64.deb', base + 'openlogi-v3.2.1-linux-amd64.deb.minisig', base + 'SHA256SUMS'])
+        self.assertEqual(release['size'], 100 + 101 + 102)
+        self.assertEqual(self.maker.checked(release), release)
+
+    def test_a_record_with_another_address_is_refused_before_a_fetch(self):
+        release = dict(version='3.2.1', architecture='amd64', host='github.com', source='x',
+                       files=[dict(name=name, url='https://example.invalid/' + name, size=5)
+                              for name in self.maker.names('3.2.1', 'amd64')])
+        with patch.object(makers.platform, 'machine', return_value='x86_64'):
+            with self.assertRaisesRegex(makers.Refused, 'record'):
+                self.maker.checked(release)
+
+
+class Page(unittest.TestCase):
+    def setUp(self):
+        import mainpages
+        self.page = mainpages
+        self.page.BASE = SOURCE
+        self.release = dict(version='3.2.1', architecture='amd64', host='github.com', source='https://github.com/x', size=21743090,
+                            files=[])
+
+    def render(self, version=None, release='ok', mode=('always', '')):
+        reader = unittest.mock.Mock()
+        reader.OPTION = 'Sparky::Install-Downloads::Announce'
+        reader.announce_mode.return_value = mode
+        reader.assess.return_value = {'announce': True, 'text': ['Metered connection: OpenLogi download', 'Continue?']}
+        error = makers.Refused('OpenLogi: github.com refused (HTTP 429)')
+        with patch.object(signeddeb, 'installed_version', return_value=version), \
+                patch.object(signeddeb, 'reader_account', return_value=object()), \
+                patch.object(signeddeb, 'resolve', side_effect=None if release == 'ok' else error,
+                             return_value=self.release), \
+                patch.object(self.page, 'problem_text', return_value=''), patch.object(self.page.tools, 'plan', return_value=None), \
+                patch.object(self.page, 'install_downloads', return_value=reader):
+            return self.page.render(ROW), reader
+
+    def test_the_size_and_the_metered_notice_come_before_the_install_button(self):
+        page, reader = self.render()
+        self.assertLess(page.index('20.7 MiB'), page.index('debinst_openlogi'))
+        self.assertLess(page.index('Metered connection'), page.index('debinst_openlogi'))
+        self.assertEqual(reader.assess.call_args.args[0][0]['size'], 21743090)
+        self.assertIn('Solaar', page)
+        self.assertIn(ROW['signer'], page)
+        self.assertNotIn('debremo_openlogi', page)
+
+    def test_an_installed_entry_says_its_version_and_can_remove_or_install_again(self):
+        page, _ = self.render(version='3.0.0')
+        self.assertIn('Installed for you · 3.0.0', page.replace('Installed for you', 'Installed for you'))
+        self.assertIn('debremo_openlogi', page)
+        self.assertIn('debinst_openlogi', page)
+
+    def test_a_host_that_refuses_is_said_and_there_is_no_install_button(self):
+        page, _ = self.render(release='refused')
+        self.assertIn('HTTP 429', page)
+        self.assertNotIn('debinst_openlogi', page)
+
+    def test_the_card_is_on_accessories_devices_in_both_page_trees(self):
+        self.assertEqual((ROW['page'], ROW['key']), ('accessories-devices.html', 'accdev'))
+        for tree in ('8', '9'):
+            html = (SOURCE.parent / tree / 'lib/sparky-aptus-appcenter/accessories-devices.html')
+            if html.is_file():
+                self.assertIn('aptus://accdev_openlogi', html.read_text())
+        self.assertIsNotNone(self.page.request('aptus://accdev_openlogi'))
+        self.assertEqual(self.page.request('aptus://debinst_openlogi')[1], 'install')
+
+
+class Lock(unittest.TestCase):
+    def test_a_real_frontend_lock_is_found_in_a_fresh_process(self):
+        import fcntl
+        if os.geteuid() != 0 or not Path('/var/lib/dpkg').is_dir():
+            self.skipTest('needs the administrator in a container with dpkg')
+        script = """import importlib.util,importlib.machinery,sys
+from pathlib import Path
+source=Path(sys.argv[1]);sys.path.insert(0,str(source))
+import common
+common.LANGDIR=source/'lang'
+spec=importlib.util.spec_from_loader('entry_action',importlib.machinery.SourceFileLoader('entry_action',str(source/'actions/entry')))
+action=importlib.util.module_from_spec(spec);spec.loader.exec_module(action)
+try:action.held({'name':'OpenLogi'})
+except RuntimeError as e:print(e)
+else:raise SystemExit('native frontend lock was missed')
+"""
+        with open('/var/lib/dpkg/lock-frontend', 'a+') as lock:
+            fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            result = REAL_RUN([sys.executable, '-c', script, str(SOURCE)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('apt', result.stdout.lower())
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -183,5 +183,13 @@
   "receita_running": "{name} 正在執行。請先關閉它，然後重試；未作任何變更。",
   "receita_returned": "被中斷的執行遺留在工作資料夾中的 {name} {year} 原有版本已放回原位。",
   "receita_not_removed": "未移除 {name}。{path} 中什麼也無法刪除，因為缺少本項目放在那裡的檔案清單；程式、選單項目與已儲存的選項都維持原樣。",
-  "receita_options_stay": "無法刪除程式已儲存的選項：它們仍在 {path}。您的申報書與其他所有資料都在 {data}，原封未動。"
+  "receita_options_stay": "無法刪除程式已儲存的選項：它們仍在 {path}。您的申報書與其他所有資料都在 {data}，原封未動。",
+  "openlogi_note": "OpenLogi 無需帳號即可設定羅技滑鼠、鍵盤、網路攝影機與 Litra 燈。Solaar 仍可使用：依 OpenLogi 自己的安裝指南建議，啟動 OpenLogi 之前請先結束 Solaar，因為兩者使用同一個接收器。",
+  "openlogi_how": "Stereo APTus 如同 OpenLogi 自己的安裝程式，用 apt 把 OpenLogi 的目前版本以 openlogi 套件安裝到整台電腦。它不保存 OpenLogi 的副本或版本號：「再次安裝」會向作者讀取最新版本。",
+  "openlogi_verify": "安裝任何內容之前，會用 OpenLogi 為該套件發布的簽章（minisign，公開金鑰 RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF，即 OpenLogi 安裝指令碼中的金鑰）以及它在 OpenLogi 的 SHA256SUMS 中的項目來檢查套件。",
+  "openlogi_keep": "移除 OpenLogi 不會更動您家目錄中的 OpenLogi 設定與設定檔。",
+  "openlogi_newer": "{name} {installed} 已安裝，且比現在找到的版本（{version}）更新，所以保持原樣。",
+  "openlogi_done": "{name} {version} 已安裝。請從選單啟動，或執行 openlogi-desktop。它的背景代理程式不會替您啟動。",
+  "signature_failed": "{name}：套件與其作者發布的簽章不符。已將其刪除，沒有安裝任何內容。請重試；若再次發生，請不要安裝。",
+  "vendor_architecture": "{name} 的作者沒有提供適用於 {architecture} 的套件。沒有安裝任何內容。"
 }

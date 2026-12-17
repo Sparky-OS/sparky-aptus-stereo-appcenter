@@ -1,0 +1,165 @@
+# SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A Debian package of a program's maker (the entry kind "signed-deb": OpenLogi), installed from the maker's current release.
+
+Nothing of the release is written in this package: no version, no size, no checksum, and nothing refreshes one. When the person
+(or Hardware Setup) asks, the entry reads the maker's latest release from the maker, says its size, fetches the package, its
+detached minisign signature and the release's SHA256SUMS, verifies the package the way the maker's own installer does (the
+signature against the maker's public key, then exactly one valid SHA256SUMS entry), and only then lets apt install it.
+
+The network is read by an account with no rights (makers.py resolve and fetch, as the person who started the app center, or
+"nobody" when the administrator runs it alone, as Hardware Setup does). The administrator copies the three files into a folder
+no one else can enter, verifies those copies and installs the copy that was verified: the account that read the network never
+touches what is verified. The verifier (minisign) is fetched from apt's authenticated archives and run from a private folder
+before anything is installed (tools.staged_command), so a rejected package leaves the packages and dpkg's log as they were.
+
+    resolve   the maker's current release: version, files with their sizes, read just now
+    change    install: copy, verify, install with apt (--no-remove); a newer copy the maker's own update put there is left
+              remove: apt remove; the person's OpenLogi settings are not ours and stay
+    installed dpkg's answer for the package
+"""
+import hashlib
+import os
+from pathlib import Path
+import pwd
+import re
+import shutil
+import subprocess
+import tempfile
+import json
+import makers
+import tools
+from common import messages
+
+DPKG = '/usr/bin/dpkg'
+
+
+def say(key, **fields):
+    return messages()[key].format(**fields)
+
+
+def reader_account(environ=os.environ):
+    """The account that reads the network: the person who started the app center, else the person pkexec or sudo names, else
+    "nobody". Never root."""
+    named = next((environ[key] for key in ('SPARKY_APTUS_PERSON', 'PKEXEC_UID', 'SUDO_UID') if environ.get(key, '').isdigit()), '')
+    user = makers.person(dict(environ, SPARKY_APTUS_PERSON=named))
+    if user is None:
+        try:
+            user = pwd.getpwnam('nobody')
+        except KeyError:
+            raise makers.Refused(say('maker_no_person', name='the maker'))
+    return user
+
+
+def installed(row):
+    return tools.present(row['package'])
+
+
+def installed_version(row):
+    result = subprocess.run(['/usr/bin/dpkg-query', '-W', '-f=${Version}', row['package']], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 and tools.present(row['package']) else None
+
+
+def resolve(row, user):
+    """The maker's current release, read as USER (an account with no rights): version, files (name, url, size), total size."""
+    lines = makers.run_as(user, 'resolve', row).splitlines()
+    return json.loads(lines[-1])
+
+
+def newer(left, right):
+    """dpkg's own order: LEFT is newer than RIGHT."""
+    return subprocess.run([DPKG, '--compare-versions', left, 'gt', right]).returncode == 0
+
+
+def fetch_private(row, user, release, folder):
+    """The release's files, fetched by USER into a folder of USER's, copied into FOLDER (root's, mode 0700) as plain files of
+    exactly the size the host gave. Returns {name: path}."""
+    net = Path(tempfile.mkdtemp(prefix='net-', dir=folder))
+    try:
+        if os.geteuid() == 0:
+            os.chown(net, user.pw_uid, user.pw_gid)
+            # the account must reach its folder through the parent: the parent is entered, never listed, by others
+            os.chmod(folder, 0o711)
+        net.chmod(0o700)
+        makers.run_as(user, 'fetch', row, stdin=json.dumps(release), extra=(str(net),))
+        kept = Path(folder) / 'verified'
+        kept.mkdir(mode=0o700)
+        found = {}
+        for item in release['files']:
+            source = net / item['name']
+            descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(descriptor, 'rb') as stream:
+                data = stream.read(item['size'] + 1)
+            if len(data) != item['size']:
+                raise makers.Refused(say('maker_unverified', name=row['name'], what=item['name'] + ': size'))
+            target = kept / item['name']
+            target.write_bytes(data)
+            target.chmod(0o600)
+            found[item['name']] = target
+        return found
+    finally:
+        shutil.rmtree(net, ignore_errors=True)
+
+
+def checksum_entry(sums, name):
+    """The digest of NAME in SHA256SUMS: exactly one valid entry, as the maker's installer requires (64 hexadecimal digits)."""
+    found = []
+    for line in sums.read_text(errors='replace').splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[1] == name and re.fullmatch(r'[0-9A-Fa-f]{64}', fields[0]):
+            found.append(fields[0].lower())
+    return found[0] if len(found) == 1 else None
+
+
+def verify(row, files, release, verifier, environment):
+    """The maker's two checks, in the maker's order, on the copies: the minisign signature against the maker's key, then the
+    SHA256SUMS entry. A failure is its own sentence and installs nothing."""
+    deb = files[release['files'][0]['name']]
+    signature = files[release['files'][1]['name']]
+    sums = files[release['files'][2]['name']]
+    checked = subprocess.run([verifier, '-V', '-P', row['signer'], '-m', str(deb), '-x', str(signature)],
+                             env=environment, capture_output=True, text=True, errors='replace')
+    if checked.returncode:
+        raise makers.Refused(say('signature_failed', name=row['name']))
+    wanted = checksum_entry(sums, deb.name)
+    if wanted is None:
+        raise makers.Refused(say('maker_unverified', name=row['name'], what='SHA256SUMS: ' + deb.name))
+    with deb.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    if digest != wanted:
+        raise makers.Refused(say('maker_unverified', name=row['name'], what=deb.name + ': SHA-256'))
+    print(say('maker_verified', name=row['name'], version=release['version'],
+              how='minisign, key ' + row['signer'] + '; SHA256SUMS'), flush=True)
+    return deb
+
+
+def control(deb, field):
+    result = subprocess.run(['/usr/bin/dpkg-deb', '--field', str(deb), field], capture_output=True, text=True, check=True)
+    return result.stdout.strip()
+
+
+def change(row, operation, ensure_tools, run_apt, release=None, user=None):
+    """INSTALL: RELEASE is what the action said before it started (resolved as the reader account)."""
+    if operation == 'remove':
+        run_apt(['/usr/bin/apt-get', '-y', 'remove', row['package']])
+        return
+    user = user or reader_account()
+    release = makers.MAKERS[row['maker']](Path('/nonexistent'), row).checked(release)
+    with tempfile.TemporaryDirectory(prefix='aptus-signed-deb-') as folder:
+        os.chmod(folder, 0o700)
+        files = fetch_private(row, user, release, folder)
+        # an absent verifier is extracted from authenticated apt archives, never installed before trust is checked
+        with tools.staged_command(row, 'minisign') as (verifier, environment):
+            deb = verify(row, files, release, verifier, environment)
+        if control(deb, 'Package') != row['package'] or control(deb, 'Architecture') != release['architecture']:
+            raise makers.Refused(say('maker_unverified', name=row['name'], what=deb.name + ': package'))
+        now = installed_version(row)
+        offered = control(deb, 'Version')
+        if now and newer(now, offered):
+            # the maker's own update (or the person's) put a newer copy there: it stays
+            print(say('openlogi_newer', name=row['name'], installed=now, version=offered), flush=True)
+            return
+        ensure_tools()
+        run_apt(['/usr/bin/apt-get', '-y', '--no-remove', '--no-install-recommends', '--no-allow-unauthenticated',
+                 'install', str(deb)])
+    print(say('openlogi_done', name=row['name'], version=offered), flush=True)

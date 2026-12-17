@@ -183,5 +183,13 @@
   "receita_running": "{name} ist geöffnet. Schließen Sie es und versuchen Sie es erneut; es wurde nichts geändert.",
   "receita_returned": "Die frühere Ausgabe von {name} {year}, die ein abgebrochener Lauf in einem Arbeitsordner zurückließ, ist wieder an ihrem Platz.",
   "receita_not_removed": "{name} wurde nicht entfernt. In {path} konnte nichts gelöscht werden, weil die Liste der Dateien fehlt, die dieser Eintrag dort abgelegt hat; das Programm, sein Menüeintrag und seine gespeicherten Optionen blieben, wie sie waren.",
-  "receita_options_stay": "Die gespeicherten Optionen des Programms konnten nicht gelöscht werden: Sie liegen noch in {path}. Ihre Erklärungen und alle Ihre anderen Daten liegen unberührt in {data}."
+  "receita_options_stay": "Die gespeicherten Optionen des Programms konnten nicht gelöscht werden: Sie liegen noch in {path}. Ihre Erklärungen und alle Ihre anderen Daten liegen unberührt in {data}.",
+  "openlogi_note": "OpenLogi richtet Logitech-Mäuse, -Tastaturen, -Webcams und Litra-Lampen ohne Konto ein. Solaar bleibt verfügbar: Beenden Sie Solaar, bevor Sie OpenLogi starten, wie es die Installationsanleitung von OpenLogi rät, denn beide sprechen mit demselben Empfänger.",
+  "openlogi_how": "Stereo APTus installiert die aktuelle Version von OpenLogi für den ganzen Computer mit apt, als Paket openlogi, so wie es das eigene Installationsprogramm von OpenLogi tut. Es behält keine Kopie und keine Versionsnummer von OpenLogi: „Erneut installieren“ liest die neueste Version beim Hersteller.",
+  "openlogi_verify": "Vor der Installation wird das Paket gegen die Signatur geprüft, die OpenLogi dafür veröffentlicht (minisign, öffentlicher Schlüssel RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF, der Schlüssel im Installationsskript von OpenLogi) und gegen seinen Eintrag in der SHA256SUMS von OpenLogi.",
+  "openlogi_keep": "Beim Entfernen von OpenLogi bleiben Ihre OpenLogi-Einstellungen und -Profile in Ihrem Home-Ordner unberührt.",
+  "openlogi_newer": "{name} {installed} ist bereits installiert und neuer als die jetzt gefundene Version ({version}); es blieb unverändert.",
+  "openlogi_done": "{name} {version} ist installiert. Starten Sie es über das Menü oder mit openlogi-desktop. Sein Hintergrunddienst wird nicht für Sie gestartet.",
+  "signature_failed": "{name}: Das Paket passt nicht zur Signatur, die sein Hersteller dafür veröffentlicht hat. Es wurde gelöscht und nichts wurde installiert. Versuchen Sie es erneut; geschieht es wieder, installieren Sie es nicht.",
+  "vendor_architecture": "{name} hat beim Hersteller kein Paket für {architecture}. Es wurde nichts installiert."
 }

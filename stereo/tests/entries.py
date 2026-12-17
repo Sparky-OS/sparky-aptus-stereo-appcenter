@@ -382,7 +382,7 @@ class Transactions(unittest.TestCase):
         for row in rows:
             # the five sections of the stereo page, and 'main': Paweł's pages' own entries (Vinci, KamLynk), ORDER 553 (0.1.8)
             self.assertIn(row['section'],('emulation','media','vr','vpn','tools','main'))
-            self.assertIn(row['kind'],('apt','flatpak','download','appimage','store','tree','maker'))   # tree: a maker's prebuilt program fetched from the maker, SenseCom 0.1.19 (ORDER 40); appimage: Vinci and KamLynk, 0.1.7 (ORDER 553); store: a link to a vendor's store page, 0.1.15 (ORDER 10); maker: a tool that releases often, installed for the person from the maker's current release, 0.1.25 (row 776)
+            self.assertIn(row['kind'],('apt','flatpak','download','appimage','store','tree','maker','signed-deb'))   # tree: a maker's prebuilt program fetched from the maker, SenseCom 0.1.19 (ORDER 40); appimage: Vinci and KamLynk, 0.1.7 (ORDER 553); store: a link to a vendor's store page, 0.1.15 (ORDER 10); maker: a tool that releases often, installed for the person from the maker's current release, 0.1.25 (row 776)   # signed-deb: a maker's signed Debian package from the maker's current release, OpenLogi, 0.1.29 (row 793)
             if 'also' in row:
                 self.assertEqual(row['kind'],'apt')
                 self.assertTrue(all(isinstance(name,str) and name for name in row['also']))

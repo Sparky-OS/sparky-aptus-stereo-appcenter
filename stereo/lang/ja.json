@@ -183,5 +183,13 @@
   "receita_running": "{name} が開いています。閉じてからもう一度お試しください。何も変更していません。",
   "receita_returned": "中断された実行が作業フォルダーに残した {name} {year} の以前の版を、元の場所に戻しました。",
   "receita_not_removed": "{name} は削除されませんでした。{path} に、このエントリーが置いたファイルの一覧がないため、何も削除できませんでした。プログラム、メニューの項目、保存された設定はそのままです。",
-  "receita_options_stay": "プログラムの保存された設定を削除できませんでした。設定はまだ {path} にあります。申告書とあなたのそのほかのデータは {data} にあり、手つかずです。"
+  "receita_options_stay": "プログラムの保存された設定を削除できませんでした。設定はまだ {path} にあります。申告書とあなたのそのほかのデータは {data} にあり、手つかずです。",
+  "openlogi_note": "OpenLogi は、アカウントなしで Logitech のマウス、キーボード、Web カメラ、Litra ライトを設定します。Solaar も引き続き利用できます。OpenLogi 自身のインストールガイドが勧めるとおり、両方が同じレシーバーと通信するため、OpenLogi を起動する前に Solaar を終了してください。",
+  "openlogi_how": "Stereo APTus は、OpenLogi 自身のインストーラーと同じように、OpenLogi の現在のリリースを openlogi パッケージとして apt でコンピューター全体にインストールします。OpenLogi のコピーもバージョンも保持しません。「もう一度インストール」は、作者から最新のリリースを読み取ります。",
+  "openlogi_verify": "インストールの前に、パッケージは OpenLogi が公開している署名（minisign、公開鍵 RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF、OpenLogi のインストールスクリプトにある鍵）と、OpenLogi の SHA256SUMS にあるそのエントリーで検証されます。",
+  "openlogi_keep": "OpenLogi を削除しても、ホームフォルダーにある OpenLogi の設定とプロファイルはそのまま残ります。",
+  "openlogi_newer": "{name} {installed} は既にインストールされており、今回見つかったリリース（{version}）より新しいため、そのままにしました。",
+  "openlogi_done": "{name} {version} をインストールしました。メニューから、または openlogi-desktop で起動してください。バックグラウンドのエージェントは自動では起動されません。",
+  "signature_failed": "{name}: パッケージが作者の公開した署名と一致しません。削除され、何もインストールされていません。もう一度試してください。繰り返す場合はインストールしないでください。",
+  "vendor_architecture": "{name} には、作者から {architecture} 用のパッケージが提供されていません。何もインストールされていません。"
 }

@@ -338,11 +338,29 @@ class Latest(unittest.TestCase):
         self.assertIn('--proto', argv)
         self.assertFalse(any('api.github.com' in part for part in argv))
 
-    def test_a_redirect_to_anything_else_is_not_a_release(self):
-        for where in ('https://example.invalid/releases/tag/v1.0.0', 'https://github.com/AprilNEA/OpenLogi/releases/tag/latest',
-                      'https://github.com/AprilNEA/OpenLogi/releases/tag/v1.0', ''):
-            with self.assertRaisesRegex(makers.Refused, 'offers no release'):
+    def test_a_redirect_to_another_place_is_said_with_where_the_host_sent_us(self):
+        """Finding 7: the host answered, and what it answered is said (the aptus-entries rule), never "offers no release"."""
+        for where in ('https://example.invalid/releases/tag/v1.0.0', 'https://github.com/AprilNEA/OpenLogi/releases', ''):
+            with self.assertRaises(makers.Refused) as caught:
                 self.ask(302, 'location: ' + where)
+            message = str(caught.exception)
+            self.assertNotIn('offers no release', message)
+            self.assertIn('redirect', message)
+            self.assertIn(where or 'no address', message)
+            self.assertIn('Nothing was installed', message)
+
+    def test_a_tag_outside_the_version_grammar_is_said_with_the_tag(self):
+        for tag in ('latest', 'v1.0', 'v1.0.0;rm', 'v1.0.0/../../x'):
+            with self.assertRaises(makers.Refused) as caught:
+                self.ask(302, 'location: https://github.com/AprilNEA/OpenLogi/releases/tag/' + tag)
+            message = str(caught.exception)
+            self.assertNotIn('offers no release', message)
+            self.assertIn(tag, message)
+            self.assertIn('not a version', message)
+
+    def test_a_page_that_does_not_redirect_is_said_by_its_number(self):
+        with self.assertRaisesRegex(makers.Refused, 'HTTP 200'):
+            self.ask(200)
 
     def test_every_answer_is_said_for_what_it_is(self):
         with self.assertRaisesRegex(makers.Refused, 'refused this computer.s address \\(HTTP 429\\) and asks to try again after'):

@@ -219,6 +219,12 @@ def answered(url, name, status, headers):
     return say('maker_host_answer', name=name, host=host, status=status, what=what)
 
 
+def shown(text, limit=120):
+    """What a host sent, as a person can read it in a sentence: printable characters only, cut at LIMIT."""
+    clean = ''.join(character if character.isprintable() else '?' for character in text)
+    return (clean[:limit] + '...' if len(clean) > limit else clean) or 'no address'
+
+
 def curl(url, output, limit, name, head=False):
     """Fetch URL into OUTPUT (bytes at most LIMIT), or with HEAD only its headers; returns the answer's headers. A failure is
     the sentence for what happened: curl's exit status when no answer came, otherwise the host's own HTTP answer."""
@@ -1636,14 +1642,15 @@ class OpenLogi(Maker):
         if result.returncode or not status:
             raise Refused(say('maker_offline', name=self.name, host=host, code=result.returncode))
         if not 300 <= status < 400:
-            raise Refused(answered(url, self.name, status, headers) if status != 200 else
-                          say('maker_missing', name=self.name, host=host, what='latest'))
+            raise Refused(answered(url, self.name, status, headers))
         where = headers.get('location', '')
-        prefix = self.RELEASES + '/tag/v'
-        version = where[len(prefix):] if where.startswith(prefix) else ''
-        if not self.VERSION.fullmatch(version):
-            raise Refused(say('maker_missing', name=self.name, host=host, what='latest'))
-        return version
+        prefix = self.RELEASES + '/tag/'
+        if not where.startswith(prefix):
+            raise Refused(say('maker_moved', name=self.name, host=host, where=shown(where)))
+        tag = where[len(prefix):]
+        if not (tag.startswith('v') and self.VERSION.fullmatch(tag[1:])):
+            raise Refused(say('maker_tag', name=self.name, host=host, tag=shown(tag)))
+        return tag[1:]
 
     def resolve(self):
         architecture = self.architecture()

@@ -111,6 +111,8 @@
   "maker_installed_status": "Installed for you · {version}",
   "maker_no_person": "Stereo APTus runs as the administrator with no person to install {name} for, so nothing was installed. Start Stereo APTus from your own account.",
   "maker_offline": "{name}: {host} could not be reached (curl exit {code}). Check the internet connection and try again. Nothing was installed.",
+  "maker_moved": "{name}: {host} answered the request for the latest release with a redirect to {where}, which is not a release page of its maker. Nothing was installed.",
+  "maker_tag": "{name}: {host} named its latest release {tag}, which is not a version number (digits and dots, such as 1.2.3). Nothing was installed.",
   "maker_missing": "{name}: its maker offers no release for this computer at {host} now ({what}). Nothing was installed.",
   "maker_unverified": "{name}: the download does not match what its maker signed ({what}). It was deleted and nothing was installed.",
   "maker_space": "{name} needs {need} free in your home folder ({path}) and there are {free}. Nothing was installed.",

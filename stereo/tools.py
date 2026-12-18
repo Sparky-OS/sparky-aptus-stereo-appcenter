@@ -24,6 +24,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 from common import PACKAGE, messages
 
 APT = '/usr/bin/apt-get'
@@ -192,6 +193,7 @@ def private_folder(prefix):
 
 
 LEFTOVERS = ('aptus-verifier-', 'aptus-signed-deb-')
+YOUNG = 60   # seconds: a folder changed less than this long ago may belong to an install that is starting at this moment
 
 
 def held(folder):
@@ -215,9 +217,12 @@ def held(folder):
 
 
 def remove_leftovers(base=None):
-    """A folder of an earlier install that was killed: root's own, not writable by others, and held by no running process, is
-    removed, and that is said in one line. Returns the names removed."""
+    """A folder of an earlier install that was killed: root's own, not writable by others, not changed in the last minute (a folder
+    exists before its owner note is written, so two installs at the same moment must not take each other's) and held by no running
+    process, is removed, and that is said in one line. Returns the names removed. The age is the folder's modification time:
+    a change time cannot be set back, so a test could not age it."""
     gone = []
+    now = time.time()
     for path in sorted(Path(base or tempfile.gettempdir()).iterdir()):
         if not path.name.startswith(LEFTOVERS):
             continue
@@ -225,7 +230,8 @@ def remove_leftovers(base=None):
             info = path.lstat()
         except OSError:
             continue
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022 or held(path):
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022 or now - info.st_mtime < YOUNG \
+                or held(path):
             continue
         shutil.rmtree(path, ignore_errors=True)
         gone.append(path.name)
@@ -256,14 +262,17 @@ def staged_command(row, command):
         # %3a): any other file in the cache, readable or not, is not looked at
         for name, version in found['packages']:
             package, _, architecture = name.partition(':')
-            for kind in dict.fromkeys((architecture or native, 'all')):
-                archive = archives / f"{package}_{version.replace(':', '%3a')}_{kind}.deb"
+            names = [f"{package}_{version.replace(':', '%3a')}_{kind}.deb" for kind in dict.fromkeys((architecture or native, 'all'))]
+            for archive in (archives / each for each in names):
                 if archive.is_file():
                     extracted = subprocess.run(['/usr/bin/dpkg-deb', '--extract', str(archive), str(root)], env=ENV)
                     if extracted.returncode:
-                        raise Refused(messages()['tools_download_failed'].format(
-                            name=row['name'], tools=package, code=extracted.returncode))
+                        raise Refused(messages()['tools_extract_failed'].format(
+                            name=row['name'], archive=archive.name, code=extracted.returncode))
                     break
+            else:
+                raise Refused(messages()['tools_archive_missing'].format(
+                    name=row['name'], package=package, version=version, folder=archives, file=' or '.join(names)))
         verifier = root / 'usr/bin' / command
         if not verifier.is_file():
             raise Refused(messages()['appimage_requirements'].format(command=command))

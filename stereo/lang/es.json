@@ -198,5 +198,9 @@
   "checker_failed": "{name}: the signature could not be checked, because {checker} did not run as expected ({why}). Nothing was installed. This says nothing about the package: try again, and if it happens again, report it.",
   "maker_older": "{name}: the package in the release is version {found}, not the release's version {release}. It was deleted and nothing was installed. Try again; if it happens again, do not install it.",
   "leftover_removed": "Removed {count} leftover folder(s) of an earlier install that was stopped: {folders}.",
-  "release_checksum_failed": "{name}: the package does not match the SHA-256 its maker published for it in SHA256SUMS ({file}). It was deleted and nothing was installed. Try again; if it happens again, do not install it."
+  "release_checksum_failed": "{name}: the package does not match the SHA-256 its maker published for it in SHA256SUMS ({file}). It was deleted and nothing was installed. Try again; if it happens again, do not install it.",
+  "signature_unreadable": "{name}: {checker} could not read the signature or the package that was downloaded ({why}). The download may be damaged. Nothing was installed. Try again; if it happens again, report it.",
+  "tools_extract_failed": "The tools {name} needs were downloaded, but the archive {archive} could not be unpacked by dpkg-deb (exit status {code}). The file may be damaged: run apt-get clean, then try again. Nothing was installed.",
+  "tools_archive_missing": "The tools {name} needs were downloaded, but the archive of {package} {version} is not in apt's cache folder {folder} under the name {file}. Run apt-get clean, then try again; if it happens again, report it. Nothing was installed.",
+  "sums_line_failed": "{name}: SHA256SUMS does not list {file} exactly once, with a 64-digit checksum, so the package cannot be checked against it. The download was deleted and nothing was installed. Try again; if it happens again, report it."
 }

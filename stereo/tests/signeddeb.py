@@ -17,6 +17,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -196,11 +197,19 @@ class Change(unittest.TestCase):
 
     def test_a_checksum_list_without_the_file_or_with_it_twice_is_refused(self):
         digest = hashlib.sha256(self.release.deb.read_bytes()).hexdigest()
-        for body in ('', f'{digest}  other.deb\n', f'{digest}  {self.release.deb.name}\n{digest}  {self.release.deb.name}\n',
-                     f'{digest[:-1]}  {self.release.deb.name}\n'):
+        self.release.sums.write_text('')
+        with self.assertRaisesRegex(makers.Refused, 'SHA256SUMS'):   # a list of no bytes is refused before the check, by the record's size
+            self.go()
+        for body in (f'{digest}  other.deb\n', f'{digest}  {self.release.deb.name}\n{digest}  {self.release.deb.name}\n',
+                     f'{digest}  {self.release.deb.name}\n{"1" * 64}  {self.release.deb.name}\n',
+                     f'{digest[:-1]}  {self.release.deb.name}\n', f'{digest} *{self.release.deb.name}\n', 'not a list at all\n'):
             self.release.sums.write_text(body)
-            with self.assertRaisesRegex(makers.Refused, 'SHA256SUMS'):
+            with self.assertRaises(makers.Refused) as caught:
                 self.go()
+            self.assertEqual(str(caught.exception), text('sums_line_failed', name='OpenLogi', file=self.release.deb.name))
+            self.assertIn('SHA256SUMS does not list', str(caught.exception))
+            self.assertIn('exactly once', str(caught.exception))
+            self.assertNotIn('does not match what its maker signed', str(caught.exception), 'SHA256SUMS is not signed')
         self.assertEqual(self.log, [])
 
     def test_a_package_of_another_name_is_refused(self):
@@ -257,15 +266,13 @@ class Change(unittest.TestCase):
         self.assertNotIn('/net-', self.log[0][-1])
 
     def test_a_checker_that_cannot_run_is_told_as_that_and_never_as_a_forged_package(self):
-        """Finding 1. minisign (0.12) exits 1 only for "Signature verification failed" (or a signature of another key), 2 for an
-        error before any check (a file, a signature or a key it could not read), and the shell or the loader gives 126, 127 or
-        128+N when it did not run. Only the first accuses the package; the others say the check could not be made, with the
-        checker's own first line, and that this says nothing about the package."""
+        """Finding 1 of round 1. minisign (0.12) exits 1 for "Signature verification failed" (or a signature of another key), 2 for an
+        error before any check (a signature, a package or a key it could not read), and the shell or the loader gives 126, 127 or
+        128+N when it did not run. Status 1 accuses the package, status 2 has its own sentence (the next test), and any other
+        status says the check could not be made, with the checker's own first line, and that this says nothing about the package."""
         cases = {'a program that is not there': ('/nonexistent/minisign', 'No such file'),
                  'a library missing (127)': (self.script('echo "minisign: error while loading shared libraries: libsodium.so.26" >&2; exit 127'),
                                              'error while loading shared libraries'),
-                 'an error before the check (2)': (self.script('echo "base64 conversion failed - was an actual public key given?" >&2; exit 2'),
-                                                   'base64 conversion failed'),
                  'a crash': (self.script('kill -SEGV $$'), 'killed by signal 11'),
                  'a refusal with no words': (self.script('exit 3'), 'exit status 3')}
         for what, (checker, words) in cases.items():
@@ -281,6 +288,40 @@ class Change(unittest.TestCase):
                 self.assertNotIn('do not install it', said)
         self.assertEqual(self.log, [])
 
+    def test_a_signature_file_minisign_cannot_read_is_its_own_sentence_and_not_a_checker_that_did_not_run(self):
+        """Round 2, finding 1. minisign exits 2 when the downloaded signature is not a signature (its first line is not
+        "untrusted comment: ..."): the checker ran and read what it was given, so "did not run" and "says nothing about the
+        package" are false there. The sentence says that minisign could not read what was downloaded, with its own first line,
+        that nothing was installed, and to try again. The library-missing and crash cases keep the checker sentence."""
+        signature = Path(str(self.release.deb) + '.minisig')
+        signature.write_text('this is not a signature\n')
+        seen = REAL_RUN(['/usr/bin/minisign', '-V', '-P', self.release.key, '-m', str(self.release.deb), '-x', str(signature)],
+                        capture_output=True, text=True)
+        self.assertEqual(seen.returncode, 2, 'the premise: minisign itself exits 2 for a file that is not a signature')
+        first = [line.strip() for line in seen.stderr.splitlines() if line.strip()][0]
+        for what, checker in (('minisign itself, on a signature file that is not a signature', None),
+                              ('a checker that exits 2 with words', self.script('echo "an error before any check" >&2; exit 2')),
+                              ('a checker that exits 2 with no words', self.script('exit 2'))):
+            self.checker = checker
+            with self.subTest(what):
+                with self.assertRaises(makers.Refused) as caught:
+                    self.go()
+                said = str(caught.exception)
+                words = {'minisign itself, on a signature file that is not a signature': first,
+                         'a checker that exits 2 with words': 'an error before any check',
+                         'a checker that exits 2 with no words': 'exit status 2'}[what]
+                self.assertEqual(said, text('signature_unreadable', name='OpenLogi', checker=Path(checker or '/usr/bin/minisign').name, why=words))
+                self.assertIn('could not read the signature or the package', said)
+                self.assertIn('Nothing was installed', said)
+                self.assertIn('try again', said.lower())
+                for false in ('did not run', 'says nothing about the package', 'does not match', 'do not install it'):
+                    self.assertNotIn(false, said)
+        self.checker = self.script('echo "error while loading shared libraries: libsodium.so.26" >&2; exit 127')
+        with self.assertRaises(makers.Refused) as caught:
+            self.go()
+        self.assertIn('did not run as expected', str(caught.exception))
+        self.assertEqual(self.log, [])
+
     def test_a_signature_that_does_not_match_is_not_told_as_a_checker_fault_and_a_checksum_is_its_own_sentence(self):
         self.checker = self.script('echo "Signature verification failed" >&2; exit 1')
         with self.assertRaises(makers.Refused) as signature:
@@ -292,7 +333,8 @@ class Change(unittest.TestCase):
             self.go()
         self.assertEqual(str(checksum.exception), text('release_checksum_failed', name='OpenLogi', file=self.release.deb.name))
         self.assertNotIn('signature', str(checksum.exception))
-        self.assertEqual(len({str(signature.exception), str(checksum.exception), text('checker_failed', name='OpenLogi', checker='c', why='w')}), 3)
+        self.assertEqual(len({str(signature.exception), str(checksum.exception), text('checker_failed', name='OpenLogi', checker='c', why='w'),
+                              text('signature_unreadable', name='OpenLogi', checker='c', why='w')}), 4)
         self.assertEqual(self.log, [])
 
     def test_an_older_signed_release_under_a_newer_name_is_refused_with_both_versions_said(self):
@@ -313,20 +355,24 @@ class Change(unittest.TestCase):
         self.assertIn('7.7.0', str(caught.exception))
         self.assertEqual(self.log, [])
 
-    def test_a_packaging_suffix_after_the_releases_version_is_the_same_release(self):
+    def test_a_packaging_suffix_after_the_releases_version_is_the_same_release_and_a_pre_release_is_not(self):
+        """The release's version followed by - or + is a later packaging of it; followed by ~ it sorts BEFORE the release (Debian
+        Policy 5.6.12: a tilde sorts before anything, even the end of a part), so it is an older package and is refused."""
         for found, release, same in (('0.9.0', '0.9.0', True), ('0.9.0-1', '0.9.0', True), ('0.9.0+b1', '0.9.0', True),
-                                     ('0.9.0~rc1', '0.9.0', True), ('0.8.9', '0.9.0', False), ('0.9.01', '0.9.0', False),
+                                     ('0.9.0~rc1', '0.9.0', False), ('0.9.0~', '0.9.0', False), ('0.8.9', '0.9.0', False), ('0.9.01', '0.9.0', False),
                                      ('0.9.0.1', '0.9.0', False), ('1:0.9.0', '0.9.0', False), ('0.9', '0.9.0', False)):
             self.assertEqual(signeddeb.version_follows(found, release), same, (found, release))
 
     def test_a_leftover_folder_of_a_killed_install_is_removed_at_the_next_install_and_said(self):
         base = Path(self.tmp.name) / 'temp'
         base.mkdir()
+        finished = subprocess.Popen(['true'])
+        finished.wait()
         gone = [base / 'aptus-verifier-dead', base / 'aptus-signed-deb-dead']
         for folder in gone:
             folder.mkdir(mode=0o700)
             (folder / 'root').mkdir()
-            (folder / '.owner').write_text('2999999')
+            (folder / '.owner').write_text(str(finished.pid))
         live = base / 'aptus-signed-deb-live'
         live.mkdir(mode=0o700)
         (live / '.owner').write_text(str(os.getpid()))
@@ -339,6 +385,8 @@ class Change(unittest.TestCase):
         writable = base / 'aptus-verifier-others'
         writable.mkdir()
         writable.chmod(0o777)
+        for folder in (*gone, live, held, other, writable):
+            os.utime(folder, (time.time() - 3600, time.time() - 3600))   # none of them is young: each is left or taken for its own reason
         with patch('builtins.print') as printed, patch.object(tempfile, 'tempdir', str(base)):
             self.go()
         self.assertEqual([folder.exists() for folder in gone], [False, False])
@@ -348,6 +396,32 @@ class Change(unittest.TestCase):
         said = [call.args[0] for call in printed.call_args_list if call.args]
         self.assertTrue(any('2 leftover' in line and 'aptus-verifier-dead' in line for line in said), said)
         self.assertEqual(len(self.log), 1)
+
+    def test_a_folder_younger_than_a_minute_is_not_a_leftover(self):
+        """Round 2, finding 3. A folder is made before its owner note is written and before the install that made it holds
+        anything: two installs at the same moment (Hardware Setup's and a click in the window) must not take each other's
+        folder. A folder changed less than 60 seconds ago stays; the same folder aged to two minutes goes."""
+        base = Path(self.tmp.name) / 'temp'
+        base.mkdir()
+        finished = subprocess.Popen(['true'])
+        finished.wait()
+        young = base / 'aptus-signed-deb-young'
+        old = base / 'aptus-signed-deb-old'
+        for folder in (young, old):
+            folder.mkdir(mode=0o700)
+            (folder / '.owner').write_text(str(finished.pid))
+        os.utime(old, (time.time() - 120, time.time() - 120))
+        with patch('builtins.print'):
+            removed = signeddeb.tools.remove_leftovers(base)
+        self.assertEqual(removed, ['aptus-signed-deb-old'])
+        self.assertTrue(young.exists(), 'a folder made a moment ago is left')
+        self.assertFalse(old.exists())
+        os.utime(young, (time.time() - 59, time.time() - 59))
+        with patch('builtins.print'):
+            self.assertEqual(signeddeb.tools.remove_leftovers(base), [], 'at 59 seconds it is still young')
+        os.utime(young, (time.time() - 61, time.time() - 61))
+        with patch('builtins.print'):
+            self.assertEqual(signeddeb.tools.remove_leftovers(base), ['aptus-signed-deb-young'])
 
     def test_remove_is_apts_own_and_touches_nothing_else(self):
         signeddeb.change(self.row, 'remove', lambda command: self.log.append(command))
@@ -387,9 +461,11 @@ class Staged(unittest.TestCase):
 
 
 class StagedCommand(unittest.TestCase):
-    """tools.staged_command reads only the archives of its plan (finding 9)."""
+    """tools.staged_command reads only the archives of its plan (round 1, finding 9), and says by name when one cannot be used (round 2,
+    finding 5)."""
 
-    def test_an_unreadable_archive_in_the_cache_beside_the_plans_does_not_stop_it(self):
+    def cache(self):
+        """An apt cache folder (Dir::Cache::archives) of this test, and the folder of a tool package with an epoch in its version."""
         import apt_pkg
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -402,21 +478,61 @@ class StagedCommand(unittest.TestCase):
         (root / 'usr/bin/fixture-check').chmod(0o755)
         (root / 'DEBIAN/control').write_text('Package: fixture-check\nVersion: 2:1.0-1\nArchitecture: all\n'
                                              'Maintainer: Fixture <fixture@example.invalid>\nDescription: fixture\n')
-        REAL_RUN(['/usr/bin/dpkg-deb', '--build', '--root-owner-group', str(root), str(cache / 'fixture-check_2%3a1.0-1_all.deb')],
-                 check=True, capture_output=True)
-        (cache / 'unrelated_1.0_amd64.deb').write_bytes(b'this is not a package')
-        (cache / 'another_2_all.deb').write_bytes(b'')
-        found = dict(tools=['fixture-check'], packages=[('fixture-check', '2:1.0-1')], download=1, disk=1, sources=['x'])
         apt_pkg.init_config()
         before = apt_pkg.config.find('Dir::Cache::archives')
         self.addCleanup(apt_pkg.config.set, 'Dir::Cache::archives', before)
         apt_pkg.config.set('Dir::Cache::archives', str(cache) + '/')
-        with patch.object(signeddeb.tools, 'plan', return_value=found), patch.object(signeddeb.tools, 'fetch'):
+        return cache, root
+
+    found = dict(tools=['fixture-check'], packages=[('fixture-check', '2:1.0-1')], download=1, disk=1, sources=['x'])
+
+    def stage(self):
+        with patch.object(signeddeb.tools, 'plan', return_value=self.found), patch.object(signeddeb.tools, 'fetch'):
+            with signeddeb.tools.staged_command(ROW, 'fixture-check') as (verifier, environment):
+                return verifier
+
+    def test_an_unreadable_archive_in_the_cache_beside_the_plans_does_not_stop_it(self):
+        cache, root = self.cache()
+        REAL_RUN(['/usr/bin/dpkg-deb', '--build', '--root-owner-group', str(root), str(cache / 'fixture-check_2%3a1.0-1_all.deb')],
+                 check=True, capture_output=True)
+        (cache / 'unrelated_1.0_amd64.deb').write_bytes(b'this is not a package')
+        (cache / 'another_2_all.deb').write_bytes(b'')
+        with patch.object(signeddeb.tools, 'plan', return_value=self.found), patch.object(signeddeb.tools, 'fetch'):
             with signeddeb.tools.staged_command(ROW, 'fixture-check') as (verifier, environment):
                 self.assertTrue(Path(verifier).is_file())
                 self.assertEqual(REAL_RUN([verifier]).returncode, 0)
                 folder = str(Path(verifier).parents[2])
             self.assertFalse(Path(folder).exists(), 'the staged folder is removed when the check is done')
+
+    def test_an_archive_of_the_plan_that_dpkg_deb_cannot_extract_is_told_by_name_and_is_not_a_failed_download(self):
+        """Round 2, finding 5: the archive was downloaded (apt exited 0); dpkg-deb could not read it. "Could not be downloaded ...
+        check the internet connection" named the wrong program and the wrong cause."""
+        cache, root = self.cache()
+        (cache / 'fixture-check_2%3a1.0-1_all.deb').write_bytes(b'!<arch>\ntruncated')
+        with self.assertRaises(signeddeb.tools.Refused) as caught:
+            self.stage()
+        said = str(caught.exception)
+        self.assertIn('fixture-check_2%3a1.0-1_all.deb', said)
+        self.assertRegex(said, r'dpkg-deb \(exit status \d+\)')
+        self.assertIn('apt-get clean', said)
+        self.assertIn('Nothing was installed', said)
+        self.assertNotIn('could not be downloaded', said)
+        self.assertNotIn('internet connection', said)
+
+    def test_an_archive_of_the_plan_that_is_not_in_the_cache_under_the_built_name_is_said_by_name(self):
+        """Round 2, finding 5: the names are built here (name_version_architecture.deb, an epoch's ":" written %3a). A name apt
+        writes differently was passed over and showed later as another sentence (the tool was not there)."""
+        cache, root = self.cache()
+        REAL_RUN(['/usr/bin/dpkg-deb', '--build', '--root-owner-group', str(root), str(cache / 'fixture-check_2:1.0-1_all.deb')],
+                 check=True, capture_output=True)
+        with self.assertRaises(signeddeb.tools.Refused) as caught:
+            self.stage()
+        said = str(caught.exception)
+        self.assertIn('fixture-check', said)
+        self.assertIn('fixture-check_2%3a1.0-1_all.deb', said)
+        self.assertIn(str(cache), said)
+        self.assertIn('Nothing was installed', said)
+        self.assertNotIn('could not be downloaded', said)
 
 
 class Nothing(unittest.TestCase):
@@ -706,9 +822,10 @@ class Page(unittest.TestCase):
         self.assertEqual(asked, [('run_as', 'resolve', 'openlogi')])
 
     def test_what_the_window_reads_about_the_entry_asks_the_maker_nothing(self):
-        """Finding 10, as the reader asked: the state the window and the Info Centre read for the entry (actions/entry's
-        status_one, which the category and front pages use) goes through the real request path with the spy on it, and asks
-        nothing; only the entry's own page asks (the next test)."""
+        """The state of the entry that the entry pages of kind apt and the Info Centre read (actions/entry status_one, which
+        mainpages.apt_state runs for a page of kind apt) goes through the real request path with the spy on it, and asks nothing.
+        The front page reads actions/entry status() and the category pages are static files: they are not run here; the handler
+        route they take is the next test. Only the entry's own page asks (the test after it)."""
         action = load_action()
         asked, run_as, popen = self.spy()
         with run_as, popen, patch.object(action, 'only_ours', return_value=set()):
@@ -718,6 +835,25 @@ class Page(unittest.TestCase):
         self.assertEqual(asked, [])
         page = (SOURCE / 'main' / ROW['page']).read_text()
         self.assertNotRegex(page, r'<script[^>]+src="https?://')
+
+    def test_the_handlers_lookups_ask_the_maker_nothing(self):
+        """Round 2, finding 7. A click on a card of the category page (a static file) reaches stereo/handler, which runs
+        mainpages.request, catalogue.store_request and catalogue.route on the address before it starts anything. None of them may
+        ask the maker; a call planted in any of them (signeddeb.resolve) makes the spy record a request and this test fail."""
+        import catalogue
+        uris = [f"aptus://{ROW['key']}_{ROW['id']}", 'aptus://debinst_openlogi', 'aptus://debrein_openlogi', 'aptus://debremo_openlogi',
+                'aptus://stereo_entry_openlogi_install', 'aptus://stereo_entry_openlogi_remove', 'aptus://storeopen_openlogi',
+                'aptus://nothing_here']
+        asked, run_as, popen = self.spy()
+        with run_as, popen:
+            found = {uri: (self.page.request(uri), catalogue.route(uri), catalogue.store_request(uri)) for uri in uris}
+        print('requests while the handler looks addresses up:', asked)
+        self.assertEqual(asked, [])
+        self.assertEqual(found['aptus://debinst_openlogi'][0][0]['id'], 'openlogi')
+        self.assertEqual(found['aptus://debinst_openlogi'][0][1], 'install')
+        self.assertEqual(found['aptus://debremo_openlogi'][0][1], 'remove')
+        self.assertEqual(found['aptus://stereo_entry_openlogi_install'][1][1:], ['openlogi', 'install'])
+        self.assertEqual(found['aptus://nothing_here'], (None, None, None))
 
     def test_the_entrys_own_page_asks_the_maker_once_through_the_real_path(self):
         asked, run_as, popen = self.spy()

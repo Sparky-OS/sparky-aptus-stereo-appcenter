@@ -40,6 +40,7 @@
   "download_size": "Download size",
   "tools_needed": "{name} needs these tools, which are installed with it: {tools}.",
   "tools_sizes": "Packages apt installs for this: {count}, from {source}. Download: {download}. More disk space: {disk}.",
+  "tools_staged": "{name}'s signature is checked with {tools}, which comes from {source} ({count} packages, download {download}), is used from there and is not installed.",
   "tools_total": "Total download with {name}: {size}.",
   "tools_unavailable": "The tools {name} needs cannot be installed: {tools}. apt says: {why} Update the package lists (apt update) and try again. Nothing was changed.",
   "tools_download_failed": "The tools {name} needs could not be downloaded: {tools} (apt exit {code}). Check the internet connection and try again. Nothing was installed.",

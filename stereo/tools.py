@@ -126,6 +126,10 @@ def lines(row, found):
     if not found:
         return []
     text = messages()
+    if row.get('kind') == 'signed-deb':
+        # the checker is fetched to check the maker's signature and is not installed (signeddeb.change)
+        return [text['tools_staged'].format(name=row['name'], tools=', '.join(found['tools']), count=len(found['packages']),
+                                            source=', '.join(found['sources']) or 'apt', download=human(found['download']))]
     said = [] if not declared(row) else [text['tools_needed'].format(name=row['name'], tools=', '.join(found['tools']))]
     said += [text['tools_sizes'].format(count=len(found['packages']), source=', '.join(found['sources']) or 'apt',
                                        download=human(found['download']), disk=human(max(found['disk'], 0)))]

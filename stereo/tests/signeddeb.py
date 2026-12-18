@@ -151,13 +151,13 @@ class Change(unittest.TestCase):
         release = release or self.release
         with patch.object(signeddeb.makers, 'run_as', fixture_fetch(release, spoil)), \
                 patch.object(signeddeb, 'installed_version', return_value=installed):
-            signeddeb.change(row or self.row, 'install', lambda: self.log.append('tools'), lambda command: self.log.append(command),
-                             release.record(), self.user)
+            signeddeb.change(row or self.row, 'install', lambda command: self.log.append(command), release.record(), self.user)
 
-    def test_authentic_release_is_verified_before_the_tools_and_apt(self):
+    def test_authentic_release_is_verified_and_apt_installs_the_package_and_nothing_else(self):
+        """The signature checker is staged, never installed: apt is run once, for the verified package."""
         self.go()
-        self.assertEqual(self.log[0], 'tools')
-        command = self.log[1]
+        self.assertEqual(len(self.log), 1)
+        command = self.log[0]
         self.assertEqual(command[:2], ['/usr/bin/apt-get', '-y'])
         for option in ('--no-remove', '--no-install-recommends', '--no-allow-unauthenticated'):
             self.assertIn(option, command)
@@ -214,8 +214,7 @@ class Change(unittest.TestCase):
         for installed in (VERSION, '1.0.0'):
             self.log.clear()
             self.go(installed=installed)
-            self.assertEqual(self.log[0], 'tools')
-            self.assertEqual(len(self.log), 2)
+            self.assertEqual(len(self.log), 1)
 
     def test_a_fifo_where_the_package_should_be_is_refused_and_root_never_waits_on_it(self):
         """The account that read the network owns its folder: a named pipe there made root's open wait for ever (finding 5)."""
@@ -243,11 +242,11 @@ class Change(unittest.TestCase):
     def test_the_account_that_read_the_network_never_gives_a_file_after_the_check(self):
         """What apt installs is the copy that was verified (in a folder of the administrator's), not the account's file."""
         self.go()
-        self.assertIn('/verified/', self.log[1][-1])
-        self.assertNotIn('/net-', self.log[1][-1])
+        self.assertIn('/verified/', self.log[0][-1])
+        self.assertNotIn('/net-', self.log[0][-1])
 
     def test_remove_is_apts_own_and_touches_nothing_else(self):
-        signeddeb.change(self.row, 'remove', lambda: self.fail('tools'), lambda command: self.log.append(command))
+        signeddeb.change(self.row, 'remove', lambda command: self.log.append(command))
         self.assertEqual(self.log, [['/usr/bin/apt-get', '-y', 'remove', 'openlogi']])
 
     def deb_bytes(self, extra):
@@ -262,6 +261,25 @@ class Change(unittest.TestCase):
             finally:
                 self.release.deb.write_bytes(original)
         return manager()
+
+
+class Staged(unittest.TestCase):
+    """minisign is not left on the computer: what the person reads before the install says so (tools.lines)."""
+    FOUND = dict(tools=['minisign'], packages=[('minisign', '0.12-1')], download=17300, disk=52000, sources=['Debian'])
+
+    def test_the_notice_says_the_checker_is_used_from_where_it_is_fetched_and_not_installed(self):
+        with patch.object(signeddeb.tools, 'declared', return_value=['minisign']):
+            said = signeddeb.tools.lines(ROW, self.FOUND)
+        self.assertEqual(len(said), 1)
+        self.assertIn('not installed', said[0])
+        self.assertNotIn('Packages apt installs', said[0])
+        self.assertNotIn('installed with it', said[0])
+
+    def test_another_kind_keeps_its_sentences(self):
+        row = dict(ROW, kind='appimage')
+        with patch.object(signeddeb.tools, 'declared', return_value=['minisign']):
+            said = signeddeb.tools.lines(row, self.FOUND)
+        self.assertIn('installed with it', ' '.join(said))
 
 
 class Nothing(unittest.TestCase):

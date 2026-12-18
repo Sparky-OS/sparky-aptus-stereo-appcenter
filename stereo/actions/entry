@@ -472,8 +472,7 @@ def signed_deb_change(row, operation, found=None):
     """The maker's own Debian package (signeddeb.py): fetched, verified and installed by this action; removal is apt's."""
     import signeddeb
     held(row)
-    signeddeb.change(row, operation, lambda: tools.ensure(row, found), lambda command: run_said(row, command, 'apt_failed'),
-                     RELEASE, PERSON)
+    signeddeb.change(row, operation, lambda command: run_said(row, command, 'apt_failed'), RELEASE, PERSON)
 
 
 def announce(row, found):

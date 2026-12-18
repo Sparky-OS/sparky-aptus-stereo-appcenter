@@ -144,7 +144,7 @@ def control(deb, field):
     return result.stdout.strip()
 
 
-def change(row, operation, ensure_tools, run_apt, release=None, user=None):
+def change(row, operation, run_apt, release=None, user=None):
     """INSTALL: RELEASE is what the action said before it started (resolved as the reader account)."""
     if operation == 'remove':
         run_apt(['/usr/bin/apt-get', '-y', 'remove', row['package']])
@@ -154,7 +154,8 @@ def change(row, operation, ensure_tools, run_apt, release=None, user=None):
     with tempfile.TemporaryDirectory(prefix='aptus-signed-deb-') as folder:
         os.chmod(folder, 0o700)
         files = fetch_private(row, user, release, folder)
-        # an absent verifier is extracted from authenticated apt archives, never installed before trust is checked
+        # an absent verifier is extracted from authenticated apt archives and run from there: it is never installed, so nothing of
+        # it is left on the person's computer (dpkg -s minisign still says not installed) and nothing of it needs a release later
         with tools.staged_command(row, 'minisign') as (verifier, environment):
             deb = verify(row, files, release, verifier, environment)
         if control(deb, 'Package') != row['package'] or control(deb, 'Architecture') != release['architecture']:
@@ -165,7 +166,6 @@ def change(row, operation, ensure_tools, run_apt, release=None, user=None):
             # the maker's own update (or the person's) put a newer copy there: it stays
             print(say('openlogi_newer', name=row['name'], installed=now, version=offered), flush=True)
             return
-        ensure_tools()
         run_apt(['/usr/bin/apt-get', '-y', '--no-remove', '--no-install-recommends', '--no-allow-unauthenticated',
                  'install', str(deb)])
     print(say('openlogi_done', name=row['name'], version=offered), flush=True)

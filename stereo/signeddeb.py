@@ -24,6 +24,7 @@ from pathlib import Path
 import pwd
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import json
@@ -87,10 +88,15 @@ def fetch_private(row, user, release, folder):
         found = {}
         for item in release['files']:
             source = net / item['name']
-            descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+            # the account owns its folder: a link or a named pipe may stand where the file should be. Nothing is followed, the
+            # open does not wait for a writer (O_NONBLOCK), and only a regular file of exactly the size the host gave is read
+            try:
+                descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except OSError:
+                raise makers.Refused(say('maker_unverified', name=row['name'], what=item['name'] + ': size')) from None
             with os.fdopen(descriptor, 'rb') as stream:
-                data = stream.read(item['size'] + 1)
-            if len(data) != item['size']:
+                data = stream.read(item['size'] + 1) if stat.S_ISREG(os.fstat(stream.fileno()).st_mode) else None
+            if data is None or len(data) != item['size']:
                 raise makers.Refused(say('maker_unverified', name=row['name'], what=item['name'] + ': size'))
             target = kept / item['name']
             target.write_bytes(data)

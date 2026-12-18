@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import platform
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -61,6 +62,23 @@ def make_deb(folder, version=VERSION, package='openlogi', architecture=ARCH):
     return out
 
 
+class within:
+    """A test that must not wait: after SECONDS the wait is a failure with its own text (a hung open is a red, not a stuck run)."""
+
+    def __init__(self, seconds):
+        self.seconds = seconds
+
+    def __enter__(self):
+        def expired(signal_number, frame):
+            raise AssertionError(f'still waiting after {self.seconds} s')
+        self.before = signal.signal(signal.SIGALRM, expired)
+        signal.alarm(self.seconds)
+
+    def __exit__(self, *error):
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, self.before)
+
+
 class Release:
     """A fixture release: the three files of the maker's page for one version, signed with a key made here."""
 
@@ -92,12 +110,15 @@ class Release:
                     size=sum(path.stat().st_size for path in self.files))
 
 
-def fixture_fetch(release):
-    """makers.run_as replaced: the account's fetch puts the release's files in the folder it was given."""
+def fixture_fetch(release, spoil=None):
+    """makers.run_as replaced: the account's fetch puts the release's files in the folder it was given. SPOIL(path) may then
+    replace the package there by something that is not a regular file (the account owns that folder and can)."""
     def run_as(user, command, row, stdin=None, echo=False, extra=()):
         if command == 'fetch':
             for path in release.files:
                 shutil.copyfile(path, Path(extra[0]) / path.name)
+            if spoil:
+                spoil(Path(extra[0]) / release.deb.name)
             return '{}'
         raise AssertionError(command)
     return run_as
@@ -124,9 +145,9 @@ class Change(unittest.TestCase):
             yield '/usr/bin/' + command, os.environ
         return manager()
 
-    def go(self, release=None, row=None, installed=None):
+    def go(self, release=None, row=None, installed=None, spoil=None):
         release = release or self.release
-        with patch.object(signeddeb.makers, 'run_as', fixture_fetch(release)), \
+        with patch.object(signeddeb.makers, 'run_as', fixture_fetch(release, spoil)), \
                 patch.object(signeddeb, 'installed_version', return_value=installed):
             signeddeb.change(row or self.row, 'install', lambda: self.log.append('tools'), lambda command: self.log.append(command),
                              release.record(), self.user)
@@ -193,6 +214,29 @@ class Change(unittest.TestCase):
             self.go(installed=installed)
             self.assertEqual(self.log[0], 'tools')
             self.assertEqual(len(self.log), 2)
+
+    def test_a_fifo_where_the_package_should_be_is_refused_and_root_never_waits_on_it(self):
+        """The account that read the network owns its folder: a named pipe there made root's open wait for ever (finding 5)."""
+        def fifo(path):
+            path.unlink()
+            os.mkfifo(path)
+        with within(10):
+            with self.assertRaisesRegex(makers.Refused, 'size'):
+                self.go(spoil=fifo)
+        self.assertEqual(self.log, [])
+
+    def test_a_link_where_the_package_should_be_is_refused_and_not_followed(self):
+        """A link to a file root can read (here a secret of the test) is not read: the sentence is the size one."""
+        secret = Path(self.tmp.name) / 'secret'
+        secret.write_bytes(self.release.deb.read_bytes())
+
+        def link(path):
+            path.unlink()
+            path.symlink_to(secret)
+        with within(10):
+            with self.assertRaisesRegex(makers.Refused, 'size'):
+                self.go(spoil=link)
+        self.assertEqual(self.log, [])
 
     def test_the_account_that_read_the_network_never_gives_a_file_after_the_check(self):
         """What apt installs is the copy that was verified (in a folder of the administrator's), not the account's file."""

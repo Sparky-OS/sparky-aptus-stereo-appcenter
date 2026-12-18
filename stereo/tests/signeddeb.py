@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import signal
 import subprocess
@@ -25,6 +26,7 @@ sys.path.append(str(Path(__file__).resolve().parent))
 import layout
 layout.reader(SOURCE)
 import common
+ORIGINAL = SOURCE
 SOURCE = layout.assembled(SOURCE)
 sys.path.insert(0, str(SOURCE))
 common.BASE = SOURCE
@@ -451,12 +453,60 @@ class Page(unittest.TestCase):
 
     def test_the_card_is_on_accessories_devices_in_both_page_trees(self):
         self.assertEqual((ROW['page'], ROW['key']), ('accessories-devices.html', 'accdev'))
-        for tree in ('8', '9'):
-            html = (SOURCE.parent / tree / 'lib/sparky-aptus-appcenter/accessories-devices.html')
-            if html.is_file():
-                self.assertIn('aptus://accdev_openlogi', html.read_text())
         self.assertIsNotNone(self.page.request('aptus://accdev_openlogi'))
         self.assertEqual(self.page.request('aptus://debinst_openlogi')[1], 'install')
+        for tree in ('8', '9'):
+            html = ORIGINAL.parent / tree / 'lib/sparky-aptus-appcenter/accessories-devices.html'
+            self.assertTrue(html.is_file(), f'the tracked page of tree {tree} is not where the test looks: {html}')
+            self.assertIn('aptus://accdev_openlogi', html.read_text())
+        packaged = SOURCE / 'main' / ROW['page']
+        self.assertTrue(packaged.is_file(), f'the packaged copy of the page is not where the test looks: {packaged}')
+        self.assertIn('aptus://accdev_openlogi', packaged.read_text())
+
+    def test_the_card_sits_in_a_row_of_the_table_as_the_other_cells_do_in_both_page_trees(self):
+        """Finding 9: the cell stood in a row of its own after the table body closed. It is a cell of a row, inside the body, in
+        the same row as its neighbours (where the SparkyLinux branch puts it), and the rows are balanced."""
+        for tree in ('8', '9'):
+            html = (ORIGINAL.parent / tree / 'lib/sparky-aptus-appcenter/accessories-devices.html').read_text()
+            where = html.index('aptus://accdev_openlogi')
+            body_end = html.rindex('</tbody>')
+            self.assertLess(where, body_end, tree + ': the card is after the end of the table body')
+            row_start, row_end = html.rindex('<tr>', 0, where), html.index('</tr>', where)
+            self.assertNotIn('<tr>', html[row_start + 4:row_end], tree)
+            self.assertIn('aptus://accdev_xvkbd', html[row_start:row_end], tree + ': not in the row of its neighbours')
+            self.assertEqual(html.count('<tr>'), html.count('</tr>'), tree)
+            self.assertEqual(html.count('<td>'), html.count('</td>'), tree)
+
+    def test_a_category_page_asks_the_maker_nothing_and_the_entry_page_asks_it(self):
+        """Finding 10: github.com is asked when the person opens OpenLogi's own entry (the page's request is the entry's address),
+        never when a category page is drawn: every address of the category page is resolved to its entry with no request at all.
+        The log of requests (curl's arguments) is kept in the test output."""
+        asked = []
+        original = subprocess.run
+
+        def spy(argv, **kwargs):
+            if 'curl' in str(argv[0]) or 'curl' in str(argv):
+                asked.append(argv[-1])
+            return original(argv, **kwargs)
+        page = (SOURCE / 'main' / ROW['page']).read_text()
+        addresses = sorted(set(re.findall(r'aptus://accdev_[a-z0-9-]+', page)))
+        self.assertIn('aptus://accdev_openlogi', addresses)
+        with patch.object(makers.subprocess, 'run', spy), patch.object(subprocess, 'run', spy):
+            for address in addresses:
+                self.page.request(address)
+        print('requests while the category page is drawn and its', len(addresses), 'addresses are resolved:', asked)
+        self.assertEqual(asked, [])
+        fake = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, fake, True)
+        stub = fake / 'curl'
+        stub.write_text(FAKE_CURL)
+        stub.chmod(0o755)
+        with patch.object(makers, 'CURL', [str(stub)] + makers.CURL[1:]), patch.object(makers.subprocess, 'run', spy), \
+                patch.dict(os.environ, dict(FAKE_STATUS='302', FAKE_HEADERS='location: https://github.com/AprilNEA/OpenLogi/releases/tag/v1.2.3')):
+            maker = makers.OpenLogi(Path('/nonexistent'), ROW)
+            maker.latest()
+        print('requests when the entry is opened (its first request):', asked)
+        self.assertEqual(asked, ['https://github.com/AprilNEA/OpenLogi/releases/latest'])
 
 
 def load_action():

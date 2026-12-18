@@ -20,6 +20,8 @@ import contextlib
 import os
 from pathlib import Path
 import re
+import shutil
+import stat
 import subprocess
 import tempfile
 from common import PACKAGE, messages
@@ -180,6 +182,59 @@ def fetch(row, found):
 
 
 @contextlib.contextmanager
+def private_folder(prefix):
+    """A folder of root's in the temporary folder, mode 0700, that says which process made it (a killed install leaves it behind:
+    remove_leftovers takes it away at the next install)."""
+    with tempfile.TemporaryDirectory(prefix=prefix) as folder:
+        os.chmod(folder, 0o700)
+        Path(folder, '.owner').write_text(str(os.getpid()))
+        yield folder
+
+
+LEFTOVERS = ('aptus-verifier-', 'aptus-signed-deb-')
+
+
+def held(folder):
+    """Whether a running process holds FOLDER: it made it and is alive, or has its working folder or an open file inside it."""
+    try:
+        owner = int(Path(folder, '.owner').read_text())
+        if Path('/proc', str(owner)).is_dir():
+            return True
+    except (OSError, ValueError):
+        pass
+    prefix = str(folder) + '/'
+    for process in Path('/proc').glob('[0-9]*'):
+        for link in [process / 'cwd', *process.glob('fd/*')]:
+            try:
+                where = str(link.readlink())
+            except OSError:
+                continue
+            if where == str(folder) or where.startswith(prefix):
+                return True
+    return False
+
+
+def remove_leftovers(base=None):
+    """A folder of an earlier install that was killed: root's own, not writable by others, and held by no running process, is
+    removed, and that is said in one line. Returns the names removed."""
+    gone = []
+    for path in sorted(Path(base or tempfile.gettempdir()).iterdir()):
+        if not path.name.startswith(LEFTOVERS):
+            continue
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022 or held(path):
+            continue
+        shutil.rmtree(path, ignore_errors=True)
+        gone.append(path.name)
+    if gone:
+        print(messages()['leftover_removed'].format(count=len(gone), folders=', '.join(gone)), flush=True)
+    return gone
+
+
+@contextlib.contextmanager
 def staged_command(row, command):
     """A verifier can authenticate the vendor before its tool is installed: stage apt's own archives and libraries."""
     existing = Path('/usr/bin') / command
@@ -195,17 +250,20 @@ def staged_command(row, command):
     archives = Path(apt_pkg.config.find_dir('Dir::Cache::archives'))
     native = subprocess.run(['/usr/bin/dpkg', '--print-architecture'], capture_output=True,
                             text=True, check=True, env=ENV).stdout.strip()
-    wanted = {(name.partition(':')[0], version): name.partition(':')[2] or native
-              for name, version in found['packages']}
-    with tempfile.TemporaryDirectory(prefix='aptus-verifier-') as folder:
+    with private_folder('aptus-verifier-') as folder:
         root = Path(folder) / 'root'
-        for archive in sorted(archives.glob('*.deb')):
-            record = subprocess.run(['/usr/bin/dpkg-deb', '--field', str(archive), 'Package', 'Version', 'Architecture'],
-                                    capture_output=True, text=True, check=True, env=ENV)
-            fields = dict(line.split(': ', 1) for line in record.stdout.splitlines())
-            architecture = wanted.get((fields['Package'], fields['Version']))
-            if architecture and fields['Architecture'] in (architecture, 'all'):
-                subprocess.run(['/usr/bin/dpkg-deb', '--extract', str(archive), str(root)], check=True, env=ENV)
+        # only the archives of the plan, by apt's own cache file names (name_version_architecture.deb, ":" of an epoch written
+        # %3a): any other file in the cache, readable or not, is not looked at
+        for name, version in found['packages']:
+            package, _, architecture = name.partition(':')
+            for kind in dict.fromkeys((architecture or native, 'all')):
+                archive = archives / f"{package}_{version.replace(':', '%3a')}_{kind}.deb"
+                if archive.is_file():
+                    extracted = subprocess.run(['/usr/bin/dpkg-deb', '--extract', str(archive), str(root)], env=ENV)
+                    if extracted.returncode:
+                        raise Refused(messages()['tools_download_failed'].format(
+                            name=row['name'], tools=package, code=extracted.returncode))
+                    break
         verifier = root / 'usr/bin' / command
         if not verifier.is_file():
             raise Refused(messages()['appimage_requirements'].format(command=command))

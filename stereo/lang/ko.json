@@ -194,5 +194,8 @@
   "openlogi_newer": "{name} {installed}이(가) 이미 설치되어 있고 지금 찾은 릴리스({version})보다 최신이므로 그대로 두었습니다.",
   "openlogi_done": "{name} {version}이(가) 설치되었습니다. 메뉴에서 시작하거나 openlogi-desktop을 실행하세요. 백그라운드 에이전트는 자동으로 시작되지 않습니다.",
   "signature_failed": "{name}: 패키지가 제작자가 게시한 서명과 일치하지 않습니다. 삭제되었고 아무것도 설치되지 않았습니다. 다시 시도하세요. 같은 일이 반복되면 설치하지 마세요.",
-  "vendor_architecture": "{name}은(는) 제작자에게 {architecture}용 패키지가 없습니다. 아무것도 설치되지 않았습니다."
+  "vendor_architecture": "{name}은(는) 제작자에게 {architecture}용 패키지가 없습니다. 아무것도 설치되지 않았습니다.",
+  "checker_failed": "{name}: the signature could not be checked, because {checker} did not run as expected ({why}). Nothing was installed. This says nothing about the package: try again, and if it happens again, report it.",
+  "maker_older": "{name}: the package in the release is version {found}, not the release's version {release}. It was deleted and nothing was installed. Try again; if it happens again, do not install it.",
+  "leftover_removed": "Removed {count} leftover folder(s) of an earlier install that was stopped: {folders}."
 }

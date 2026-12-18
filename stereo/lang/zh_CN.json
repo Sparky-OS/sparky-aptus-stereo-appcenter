@@ -194,5 +194,8 @@
   "openlogi_newer": "{name} {installed} 已安装，且比现在找到的版本（{version}）更新，所以保持原样。",
   "openlogi_done": "{name} {version} 已安装。请从菜单启动，或运行 openlogi-desktop。它的后台代理不会替您启动。",
   "signature_failed": "{name}：软件包与其作者发布的签名不符。已将其删除，没有安装任何内容。请重试；若再次发生，请不要安装。",
-  "vendor_architecture": "{name} 的作者没有提供适用于 {architecture} 的软件包。没有安装任何内容。"
+  "vendor_architecture": "{name} 的作者没有提供适用于 {architecture} 的软件包。没有安装任何内容。",
+  "checker_failed": "{name}: the signature could not be checked, because {checker} did not run as expected ({why}). Nothing was installed. This says nothing about the package: try again, and if it happens again, report it.",
+  "maker_older": "{name}: the package in the release is version {found}, not the release's version {release}. It was deleted and nothing was installed. Try again; if it happens again, do not install it.",
+  "leftover_removed": "Removed {count} leftover folder(s) of an earlier install that was stopped: {folders}."
 }

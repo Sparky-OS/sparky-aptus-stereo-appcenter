@@ -194,5 +194,8 @@
   "openlogi_newer": "O {name} {installed} já está instalado e é mais novo que a versão encontrada agora ({version}); foi deixado como está.",
   "openlogi_done": "O {name} {version} está instalado. Abra-o pelo menu ou rode openlogi-desktop. O agente em segundo plano dele não é iniciado para você.",
   "signature_failed": "{name}: o pacote não confere com a assinatura que o autor publicou para ele. Foi apagado e nada foi instalado. Tente de novo; se acontecer outra vez, não instale.",
-  "vendor_architecture": "O {name} não tem pacote para {architecture} no autor. Nada foi instalado."
+  "vendor_architecture": "O {name} não tem pacote para {architecture} no autor. Nada foi instalado.",
+  "checker_failed": "{name}: the signature could not be checked, because {checker} did not run as expected ({why}). Nothing was installed. This says nothing about the package: try again, and if it happens again, report it.",
+  "maker_older": "{name}: the package in the release is version {found}, not the release's version {release}. It was deleted and nothing was installed. Try again; if it happens again, do not install it.",
+  "leftover_removed": "Removed {count} leftover folder(s) of an earlier install that was stopped: {folders}."
 }

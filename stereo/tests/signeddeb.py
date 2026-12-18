@@ -144,8 +144,19 @@ class Change(unittest.TestCase):
 
         @contextlib.contextmanager
         def manager():
-            yield '/usr/bin/' + command, os.environ
+            yield self.checker or '/usr/bin/' + command, os.environ
         return manager()
+
+    checker = None
+
+    scripts = 0
+
+    def script(self, body):
+        self.scripts += 1
+        path = Path(self.tmp.name) / f'checker-{self.scripts}'
+        path.write_text('#!/bin/bash\n' + body + '\n')
+        path.chmod(0o755)
+        return str(path)
 
     def go(self, release=None, row=None, installed=None, spoil=None):
         release = release or self.release
@@ -245,6 +256,99 @@ class Change(unittest.TestCase):
         self.assertIn('/verified/', self.log[0][-1])
         self.assertNotIn('/net-', self.log[0][-1])
 
+    def test_a_checker_that_cannot_run_is_told_as_that_and_never_as_a_forged_package(self):
+        """Finding 1. minisign (0.12) exits 1 only for "Signature verification failed" (or a signature of another key), 2 for an
+        error before any check (a file, a signature or a key it could not read), and the shell or the loader gives 126, 127 or
+        128+N when it did not run. Only the first accuses the package; the others say the check could not be made, with the
+        checker's own first line, and that this says nothing about the package."""
+        cases = {'a program that is not there': ('/nonexistent/minisign', 'No such file'),
+                 'a library missing (127)': (self.script('echo "minisign: error while loading shared libraries: libsodium.so.26" >&2; exit 127'),
+                                             'error while loading shared libraries'),
+                 'an error before the check (2)': (self.script('echo "base64 conversion failed - was an actual public key given?" >&2; exit 2'),
+                                                   'base64 conversion failed'),
+                 'a crash': (self.script('kill -SEGV $$'), 'killed by signal 11'),
+                 'a refusal with no words': (self.script('exit 3'), 'exit status 3')}
+        for what, (checker, words) in cases.items():
+            self.checker = checker
+            with self.subTest(what):
+                with self.assertRaises(makers.Refused) as caught:
+                    self.go()
+                said = str(caught.exception)
+                self.assertIn('could not be checked', said)
+                self.assertIn(words, said)
+                self.assertIn('says nothing about the package', said)
+                self.assertNotIn('does not match', said)
+                self.assertNotIn('do not install it', said)
+        self.assertEqual(self.log, [])
+
+    def test_a_signature_that_does_not_match_is_not_told_as_a_checker_fault_and_a_checksum_is_its_own_sentence(self):
+        self.checker = self.script('echo "Signature verification failed" >&2; exit 1')
+        with self.assertRaises(makers.Refused) as signature:
+            self.go()
+        self.assertEqual(str(signature.exception), text('signature_failed', name='OpenLogi'))
+        self.checker = None
+        self.release.sums.write_text('0' * 64 + '  ' + self.release.deb.name + '\n')
+        with self.assertRaises(makers.Refused) as checksum:
+            self.go()
+        self.assertEqual(str(checksum.exception), text('checksum_failed', name='OpenLogi', file=self.release.deb.name))
+        self.assertNotIn('signature', str(checksum.exception))
+        self.assertEqual(len({str(signature.exception), str(checksum.exception), text('checker_failed', name='OpenLogi', checker='c', why='w')}), 3)
+        self.assertEqual(self.log, [])
+
+    def test_an_older_signed_release_under_a_newer_name_is_refused_with_both_versions_said(self):
+        """Finding 12: SHA256SUMS is not signed and the signature covers the package only, so a real, correctly signed older
+        package served under the newer release's name passed every check and was announced as the newer one."""
+        older = Path(self.tmp.name) / 'older'
+        older.mkdir()
+        real = make_deb(older, '7.6.5')
+        self.release.build('7.7.0')
+        shutil.copyfile(real, self.release.deb)
+        REAL_RUN(['/usr/bin/minisign', '-S', '-W', '-f', '-s', str(self.release.secret), '-m', str(self.release.deb)],
+                 check=True, capture_output=True)
+        self.release.sums.write_text(hashlib.sha256(self.release.deb.read_bytes()).hexdigest() + '  ' + self.release.deb.name + '\n')
+        with self.assertRaises(makers.Refused) as caught:
+            self.go()
+        self.assertEqual(str(caught.exception), text('maker_older', name='OpenLogi', found='7.6.5', release='7.7.0'))
+        self.assertIn('7.6.5', str(caught.exception))
+        self.assertIn('7.7.0', str(caught.exception))
+        self.assertEqual(self.log, [])
+
+    def test_a_packaging_suffix_after_the_releases_version_is_the_same_release(self):
+        for found, release, same in (('0.9.0', '0.9.0', True), ('0.9.0-1', '0.9.0', True), ('0.9.0+b1', '0.9.0', True),
+                                     ('0.9.0~rc1', '0.9.0', True), ('0.8.9', '0.9.0', False), ('0.9.01', '0.9.0', False),
+                                     ('0.9.0.1', '0.9.0', False), ('1:0.9.0', '0.9.0', False), ('0.9', '0.9.0', False)):
+            self.assertEqual(signeddeb.version_follows(found, release), same, (found, release))
+
+    def test_a_leftover_folder_of_a_killed_install_is_removed_at_the_next_install_and_said(self):
+        base = Path(self.tmp.name) / 'temp'
+        base.mkdir()
+        gone = [base / 'aptus-verifier-dead', base / 'aptus-signed-deb-dead']
+        for folder in gone:
+            folder.mkdir(mode=0o700)
+            (folder / 'root').mkdir()
+            (folder / '.owner').write_text('2999999')
+        live = base / 'aptus-signed-deb-live'
+        live.mkdir(mode=0o700)
+        (live / '.owner').write_text(str(os.getpid()))
+        held = base / 'aptus-verifier-held'
+        held.mkdir(mode=0o700)
+        process = subprocess.Popen(['sleep', '30'], cwd=held)
+        self.addCleanup(process.kill)
+        other = base / 'unrelated'
+        other.mkdir()
+        writable = base / 'aptus-verifier-others'
+        writable.mkdir()
+        writable.chmod(0o777)
+        with patch('builtins.print') as printed, patch.object(tempfile, 'tempdir', str(base)):
+            self.go()
+        self.assertEqual([folder.exists() for folder in gone], [False, False])
+        self.assertTrue(live.exists(), 'a folder whose maker is alive is left')
+        self.assertTrue(held.exists(), 'a folder a running process holds is left')
+        self.assertTrue(other.exists() and writable.exists())
+        said = [call.args[0] for call in printed.call_args_list if call.args]
+        self.assertTrue(any('2 leftover' in line and 'aptus-verifier-dead' in line for line in said), said)
+        self.assertEqual(len(self.log), 1)
+
     def test_remove_is_apts_own_and_touches_nothing_else(self):
         signeddeb.change(self.row, 'remove', lambda command: self.log.append(command))
         self.assertEqual(self.log, [['/usr/bin/apt-get', '-y', 'remove', 'openlogi']])
@@ -280,6 +384,39 @@ class Staged(unittest.TestCase):
         with patch.object(signeddeb.tools, 'declared', return_value=['minisign']):
             said = signeddeb.tools.lines(row, self.FOUND)
         self.assertIn('installed with it', ' '.join(said))
+
+
+class StagedCommand(unittest.TestCase):
+    """tools.staged_command reads only the archives of its plan (finding 9)."""
+
+    def test_an_unreadable_archive_in_the_cache_beside_the_plans_does_not_stop_it(self):
+        import apt_pkg
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        cache = Path(tmp.name) / 'archives'
+        cache.mkdir()
+        root = Path(tmp.name) / 'root'
+        (root / 'DEBIAN').mkdir(parents=True)
+        (root / 'usr/bin').mkdir(parents=True)
+        (root / 'usr/bin/fixture-check').write_text('#!/bin/sh\nexit 0\n')
+        (root / 'usr/bin/fixture-check').chmod(0o755)
+        (root / 'DEBIAN/control').write_text('Package: fixture-check\nVersion: 2:1.0-1\nArchitecture: all\n'
+                                             'Maintainer: Fixture <fixture@example.invalid>\nDescription: fixture\n')
+        REAL_RUN(['/usr/bin/dpkg-deb', '--build', '--root-owner-group', str(root), str(cache / 'fixture-check_2%3a1.0-1_all.deb')],
+                 check=True, capture_output=True)
+        (cache / 'unrelated_1.0_amd64.deb').write_bytes(b'this is not a package')
+        (cache / 'another_2_all.deb').write_bytes(b'')
+        found = dict(tools=['fixture-check'], packages=[('fixture-check', '2:1.0-1')], download=1, disk=1, sources=['x'])
+        apt_pkg.init_config()
+        before = apt_pkg.config.find('Dir::Cache::archives')
+        self.addCleanup(apt_pkg.config.set, 'Dir::Cache::archives', before)
+        apt_pkg.config.set('Dir::Cache::archives', str(cache) + '/')
+        with patch.object(signeddeb.tools, 'plan', return_value=found), patch.object(signeddeb.tools, 'fetch'):
+            with signeddeb.tools.staged_command(ROW, 'fixture-check') as (verifier, environment):
+                self.assertTrue(Path(verifier).is_file())
+                self.assertEqual(REAL_RUN([verifier]).returncode, 0)
+                folder = str(Path(verifier).parents[2])
+            self.assertFalse(Path(folder).exists(), 'the staged folder is removed when the check is done')
 
 
 class Nothing(unittest.TestCase):
@@ -334,11 +471,13 @@ class Nothing(unittest.TestCase):
         so the row lists only it and the package gains no dependency."""
         self.assertEqual(ROW['tools'], ['minisign'])
         self.assertEqual(ROW['signer'], 'RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF')
-        build = Path(os.environ['APTUS_BUILD_SH']) if os.environ.get('APTUS_BUILD_SH') else None
-        if build:
-            control = re.search(r'Depends:[^\n]*', build.read_text())
-            self.assertIsNotNone(control)
-            self.assertNotIn('minisign', control.group(0))
+
+    def test_the_package_recipe_does_not_depend_on_the_signature_tool(self):
+        if not os.environ.get('APTUS_BUILD_SH'):
+            self.skipTest('APTUS_BUILD_SH is not set: the package recipe whose Depends line this checks is not named (suite.sh sets it)')
+        control = re.search(r'Depends:[^\n]*', Path(os.environ['APTUS_BUILD_SH']).read_text())
+        self.assertIsNotNone(control)
+        self.assertNotIn('minisign', control.group(0))
 
     def test_ten_languages_hold_every_sentence(self):
         for code in REQUIRED:
@@ -539,36 +678,60 @@ class Page(unittest.TestCase):
             self.assertEqual(html.count('<tr>'), html.count('</tr>'), tree)
             self.assertEqual(html.count('<td>'), html.count('</td>'), tree)
 
-    def test_a_category_page_asks_the_maker_nothing_and_the_entry_page_asks_it(self):
-        """Finding 10: github.com is asked when the person opens OpenLogi's own entry (the page's request is the entry's address),
-        never when a category page is drawn: every address of the category page is resolved to its entry with no request at all.
-        The log of requests (curl's arguments) is kept in the test output."""
+    def spy(self):
+        """The real request path of the entry: signeddeb.resolve -> makers.run_as -> subprocess.Popen. Both are watched; a request
+        is a call of either. run_as is replaced by a recorder that refuses (nothing is run); Popen records and refuses a command that
+        runs the maker's program (makers.py) or curl, and lets any other command through."""
         asked = []
-        original = subprocess.run
 
-        def spy(argv, **kwargs):
-            if 'curl' in str(argv[0]) or 'curl' in str(argv):
-                asked.append(argv[-1])
-            return original(argv, **kwargs)
-        page = (SOURCE / 'main' / ROW['page']).read_text()
-        addresses = sorted(set(re.findall(r'aptus://accdev_[a-z0-9-]+', page)))
-        self.assertIn('aptus://accdev_openlogi', addresses)
-        with patch.object(makers.subprocess, 'run', spy), patch.object(subprocess, 'run', spy):
-            for address in addresses:
-                self.page.request(address)
-        print('requests while the category page is drawn and its', len(addresses), 'addresses are resolved:', asked)
+        def run_as(user, command, row, stdin=None, echo=False, extra=()):
+            asked.append(('run_as', command, row['id']))
+            raise makers.Refused('watched: ' + command)
+
+        real = subprocess.Popen
+
+        def popen(argv, *args, **kwargs):
+            if any('makers.py' in str(word) or 'curl' in str(word) for word in argv):
+                asked.append(('Popen', [str(word) for word in argv if 'makers.py' in str(word) or 'curl' in str(word)][0]))
+                raise OSError('watched')
+            return real(argv, *args, **kwargs)
+        return asked, patch.object(makers, 'run_as', run_as), patch.object(subprocess, 'Popen', popen)
+
+    def test_the_spy_sees_a_request_when_one_is_made(self):
+        """The control of the two tests below: asking for the release through the entry's own call is recorded."""
+        asked, run_as, popen = self.spy()
+        with run_as, popen:
+            with self.assertRaises(makers.Refused):
+                signeddeb.resolve(ROW, object())
+        self.assertEqual(asked, [('run_as', 'resolve', 'openlogi')])
+
+    def test_what_the_window_reads_about_the_entry_asks_the_maker_nothing(self):
+        """Finding 10, as the reader asked: the state the window and the Info Centre read for the entry (actions/entry's
+        status_one, which the category and front pages use) goes through the real request path with the spy on it, and asks
+        nothing; only the entry's own page asks (the next test)."""
+        action = load_action()
+        asked, run_as, popen = self.spy()
+        with run_as, popen, patch.object(action, 'only_ours', return_value=set()):
+            state = action.status_one('openlogi')
+        print('requests while the entry state is read for the pages:', asked)
+        self.assertIn('installed', state)
         self.assertEqual(asked, [])
-        fake = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, fake, True)
-        stub = fake / 'curl'
-        stub.write_text(FAKE_CURL)
-        stub.chmod(0o755)
-        with patch.object(makers, 'CURL', [str(stub)] + makers.CURL[1:]), patch.object(makers.subprocess, 'run', spy), \
-                patch.dict(os.environ, dict(FAKE_STATUS='302', FAKE_HEADERS='location: https://github.com/AprilNEA/OpenLogi/releases/tag/v1.2.3')):
-            maker = makers.OpenLogi(Path('/nonexistent'), ROW)
-            maker.latest()
-        print('requests when the entry is opened (its first request):', asked)
-        self.assertEqual(asked, ['https://github.com/AprilNEA/OpenLogi/releases/latest'])
+        page = (SOURCE / 'main' / ROW['page']).read_text()
+        self.assertNotRegex(page, r'<script[^>]+src="https?://')
+
+    def test_the_entrys_own_page_asks_the_maker_once_through_the_real_path(self):
+        asked, run_as, popen = self.spy()
+        reader = unittest.mock.Mock()
+        reader.OPTION = 'Sparky::Install-Downloads::Announce'
+        reader.announce_mode.return_value = ('never', '')
+        with run_as, popen, patch.object(signeddeb, 'installed_version', return_value=None), \
+                patch.object(signeddeb, 'reader_account', return_value=object()), \
+                patch.object(self.page, 'problem_text', return_value=''), patch.object(self.page.tools, 'plan', return_value=None), \
+                patch.object(self.page, 'install_downloads', return_value=reader):
+            page = self.page.render(ROW)
+        print('requests when the entry page is drawn:', asked)
+        self.assertEqual(asked, [('run_as', 'resolve', 'openlogi')])
+        self.assertIn('watched: resolve', page)
 
 
 def load_action():

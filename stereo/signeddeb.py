@@ -123,20 +123,40 @@ def verify(row, files, release, verifier, environment):
     deb = files[release['files'][0]['name']]
     signature = files[release['files'][1]['name']]
     sums = files[release['files'][2]['name']]
-    checked = subprocess.run([verifier, '-V', '-P', row['signer'], '-m', str(deb), '-x', str(signature)],
-                             env=environment, capture_output=True, text=True, errors='replace')
-    if checked.returncode:
+    # How minisign tells its answers apart (read by running minisign 0.12-1+b1, evidence in the lane's report; its manual lists no
+    # statuses): 0 is "verified"; 1 is "Signature verification failed" or "Signature key id ... but the key id in the public key is
+    # ...", the signature does not match; 2 is an error before any check (a file or a signature or a key it could not read, with its
+    # words on stderr); anything else (126 or 127 for a program or a library that is missing, 128+N or a negative number for a
+    # crash) is a checker that did not run. Only status 1 says the package is not what its maker signed.
+    try:
+        checked = subprocess.run([verifier, '-V', '-P', row['signer'], '-m', str(deb), '-x', str(signature)],
+                                 env=environment, capture_output=True, text=True, errors='replace')
+    except OSError as error:
+        raise makers.Refused(say('checker_failed', name=row['name'], checker=Path(verifier).name, why=str(error))) from None
+    if checked.returncode == 1:
         raise makers.Refused(say('signature_failed', name=row['name']))
+    if checked.returncode:
+        words = [line.strip() for line in (checked.stderr + checked.stdout).splitlines() if line.strip()]
+        why = words[0] if words else ('killed by signal %d' % -checked.returncode if checked.returncode < 0
+                                      else 'exit status %d' % checked.returncode)
+        raise makers.Refused(say('checker_failed', name=row['name'], checker=Path(verifier).name, why=why))
     wanted = checksum_entry(sums, deb.name)
     if wanted is None:
         raise makers.Refused(say('maker_unverified', name=row['name'], what='SHA256SUMS: ' + deb.name))
     with deb.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     if digest != wanted:
-        raise makers.Refused(say('maker_unverified', name=row['name'], what=deb.name + ': SHA-256'))
+        raise makers.Refused(say('checksum_failed', name=row['name'], file=deb.name))
     print(say('maker_verified', name=row['name'], version=release['version'],
               how='minisign, key ' + row['signer'] + '; SHA256SUMS'), flush=True)
     return deb
+
+
+def version_follows(found, release):
+    """The package's own Version is the release's version: equal, or the release's followed by a packaging suffix (-, + or ~).
+    SHA256SUMS is not signed and the signature covers the package only, so an older signed release served under a newer name
+    would otherwise install and be announced as the newer one."""
+    return found == release or (found.startswith(release) and found[len(release)] in '-+~')
 
 
 def control(deb, field):
@@ -151,17 +171,21 @@ def change(row, operation, run_apt, release=None, user=None):
         return
     user = user or reader_account()
     release = makers.MAKERS[row['maker']](Path('/nonexistent'), row).checked(release)
-    with tempfile.TemporaryDirectory(prefix='aptus-signed-deb-') as folder:
-        os.chmod(folder, 0o700)
+    tools.remove_leftovers()
+    with tools.private_folder('aptus-signed-deb-') as folder:
         files = fetch_private(row, user, release, folder)
-        # an absent verifier is extracted from authenticated apt archives and run from there: it is never installed, so nothing of
-        # it is left on the person's computer (dpkg -s minisign still says not installed) and nothing of it needs a release later
+        # an absent verifier is extracted from authenticated apt archives and run from there: it is never installed
+        # (dpkg -s minisign still says not installed and nothing of it needs a release later). What stays is apt's own cache of the
+        # two archives it fetched (apt-get clean empties it); a killed install can leave a folder of root's in the temporary folder,
+        # which the next install removes (tools.remove_leftovers)
         with tools.staged_command(row, 'minisign') as (verifier, environment):
             deb = verify(row, files, release, verifier, environment)
         if control(deb, 'Package') != row['package'] or control(deb, 'Architecture') != release['architecture']:
             raise makers.Refused(say('maker_unverified', name=row['name'], what=deb.name + ': package'))
-        now = installed_version(row)
         offered = control(deb, 'Version')
+        if not version_follows(offered, release['version']):
+            raise makers.Refused(say('maker_older', name=row['name'], found=offered, release=release['version']))
+        now = installed_version(row)
         if now and newer(now, offered):
             # the maker's own update (or the person's) put a newer copy there: it stays
             print(say('openlogi_newer', name=row['name'], installed=now, version=offered), flush=True)

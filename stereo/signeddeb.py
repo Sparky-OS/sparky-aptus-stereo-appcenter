@@ -146,7 +146,7 @@ def verify(row, files, release, verifier, environment):
     with deb.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     if digest != wanted:
-        raise makers.Refused(say('checksum_failed', name=row['name'], file=deb.name))
+        raise makers.Refused(say('release_checksum_failed', name=row['name'], file=deb.name))
     print(say('maker_verified', name=row['name'], version=release['version'],
               how='minisign, key ' + row['signer'] + '; SHA256SUMS'), flush=True)
     return deb

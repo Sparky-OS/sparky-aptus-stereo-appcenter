@@ -290,7 +290,7 @@ class Change(unittest.TestCase):
         self.release.sums.write_text('0' * 64 + '  ' + self.release.deb.name + '\n')
         with self.assertRaises(makers.Refused) as checksum:
             self.go()
-        self.assertEqual(str(checksum.exception), text('checksum_failed', name='OpenLogi', file=self.release.deb.name))
+        self.assertEqual(str(checksum.exception), text('release_checksum_failed', name='OpenLogi', file=self.release.deb.name))
         self.assertNotIn('signature', str(checksum.exception))
         self.assertEqual(len({str(signature.exception), str(checksum.exception), text('checker_failed', name='OpenLogi', checker='c', why='w')}), 3)
         self.assertEqual(self.log, [])

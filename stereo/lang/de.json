@@ -197,5 +197,6 @@
   "vendor_architecture": "{name} hat beim Hersteller kein Paket für {architecture}. Es wurde nichts installiert.",
   "checker_failed": "{name}: the signature could not be checked, because {checker} did not run as expected ({why}). Nothing was installed. This says nothing about the package: try again, and if it happens again, report it.",
   "maker_older": "{name}: the package in the release is version {found}, not the release's version {release}. It was deleted and nothing was installed. Try again; if it happens again, do not install it.",
-  "leftover_removed": "Removed {count} leftover folder(s) of an earlier install that was stopped: {folders}."
+  "leftover_removed": "Removed {count} leftover folder(s) of an earlier install that was stopped: {folders}.",
+  "release_checksum_failed": "{name}: the package does not match the SHA-256 its maker published for it in SHA256SUMS ({file}). It was deleted and nothing was installed. Try again; if it happens again, do not install it."
 }

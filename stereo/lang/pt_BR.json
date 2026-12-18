@@ -189,7 +189,7 @@
   "openlogi_verify": "Antes de instalar qualquer coisa, o pacote é conferido com a assinatura que o OpenLogi publica para ele (minisign, chave pública RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF, a chave do script de instalação do OpenLogi) e com a sua linha no SHA256SUMS do OpenLogi.",
   "openlogi_keep": "Remover o OpenLogi não mexe nas suas configurações e perfis do OpenLogi na sua pasta pessoal.",
   "openlogi_newer": "O {name} {installed} já está instalado e é mais novo que a versão encontrada agora ({version}); foi deixado como está.",
-  "openlogi_done": "O {name} {version} está instalado. Abra-o pelo menu ou rode openlogi-desktop. O agente em segundo plano dele não é iniciado por você.",
+  "openlogi_done": "O {name} {version} está instalado. Abra-o pelo menu ou rode openlogi-desktop. O agente em segundo plano dele não é iniciado para você.",
   "signature_failed": "{name}: o pacote não confere com a assinatura que o autor publicou para ele. Foi apagado e nada foi instalado. Tente de novo; se acontecer outra vez, não instale.",
   "vendor_architecture": "O {name} não tem pacote para {architecture} no autor. Nada foi instalado."
 }

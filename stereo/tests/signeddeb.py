@@ -265,18 +265,62 @@ class Change(unittest.TestCase):
 
 
 class Nothing(unittest.TestCase):
+    """Nothing of OpenLogi's release is written in the package (aptus-entries-main-and-ours: no version, size or hash of the
+    program in an entry). A rule, not a list of the values of one release: no version number, no byte count and no 64-digit
+    digest in the entry's row, the maker's class, the entry's code, or any of the entry's sentences in any language."""
+    VERSION_LIKE = re.compile(r'\d+\.\d+\.\d+')
+    DIGEST_LIKE = re.compile(r'[0-9A-Fa-f]{64}')
+    COUNT_LIKE = re.compile(r'\b\d{5,}\b')
+
+    def bodies(self):
+        source = (SOURCE / 'makers.py').read_text()
+        start = source.index('class OpenLogi')
+        found = {'the entry row': json.dumps(ROW, ensure_ascii=False), 'makers.OpenLogi': source[start:source.index('\nclass ', start + 5)
+                                                                                       if '\nclass ' in source[start + 5:] else len(source)],
+                 'signeddeb.py': (SOURCE / 'signeddeb.py').read_text()}
+        for code in sorted(path.stem for path in (SOURCE / 'lang').glob('*.json')):
+            data = json.loads((SOURCE / 'lang' / (code + '.json')).read_text())
+            for key in data:
+                if key.startswith('openlogi') or key in ('signature_failed', 'vendor_architecture'):
+                    found[f'lang/{code}.json {key}'] = data[key]
+        return found
+
     def test_no_version_size_or_checksum_of_the_release_is_written_in_the_package(self):
         for key in ('version', 'size', 'sha256', 'url', 'assets', 'public_key'):
             self.assertNotIn(key, ROW)
-        for name in ('makers.py', 'signeddeb.py', 'main-entries.json', 'actions/entry', 'mainpages.py'):
+        found = self.bodies()
+        self.assertGreater(len(found), 30, 'the rule must read the row, the class, the code and the sentences of every language')
+        for where, body in found.items():
+            self.assertNotRegex(body, self.VERSION_LIKE, where)
+            self.assertNotRegex(body, self.DIGEST_LIKE, where)
+            self.assertNotRegex(body, self.COUNT_LIKE, where)
+        for name in ('actions/entry', 'mainpages.py', 'main-entries.json'):
             body = (SOURCE / name).read_text()
-            self.assertNotRegex(body, r'v?0\.9\.0', name)
-            self.assertNotIn('21742764', body)
-            self.assertNotIn('a53d485ba25db1dc71c3d49f82eee0ce9ba8b449f05a50f110895b310ef2cefb', body)
+            for value in ('0.9.0', '21742764', '21744574', 'a53d485ba25db1dc71c3d49f82eee0ce9ba8b449f05a50f110895b310ef2cefb'):
+                self.assertNotIn(value, body, name)
         self.assertEqual(ROW['signer'], 'RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF')
 
-    def test_the_page_and_action_ask_for_no_tool_of_the_app_center_package(self):
+    def test_the_rule_can_fail(self):
+        """The control of the rule above: a version, a digest and a byte count put into a body are each found."""
+        for body in ('openlogi 0.9.0', 'a' * 64, 'size 21744574'):
+            self.assertTrue(any(rule.search(body) for rule in (self.VERSION_LIKE, self.DIGEST_LIKE, self.COUNT_LIKE)), body)
+
+    def test_the_portuguese_sentence_says_the_agent_is_not_started_for_the_person(self):
+        """Finding 6: "não é iniciado por você" said the person does not start it; it is not started for them."""
+        data = json.loads((SOURCE / 'lang/pt_BR.json').read_text())
+        self.assertNotIn('por você', data['openlogi_done'])
+        self.assertIn('não é iniciado para você', data['openlogi_done'])
+
+    def test_the_page_and_action_ask_for_the_signature_tool_and_for_no_other_tool_of_the_app_center_package(self):
+        """minisign is obtained at install time (tools.staged_command: apt-authenticated, extracted privately, never installed),
+        so the row lists only it and the package gains no dependency."""
         self.assertEqual(ROW['tools'], ['minisign'])
+        self.assertEqual(ROW['signer'], 'RWRRkFtw+rqkvTlCTGKUszSE5dX9CK1teaQD45jO4P9rYlWLO4/nHVUF')
+        build = Path(os.environ['APTUS_BUILD_SH']) if os.environ.get('APTUS_BUILD_SH') else None
+        if build:
+            control = re.search(r'Depends:[^\n]*', build.read_text())
+            self.assertIsNotNone(control)
+            self.assertNotIn('minisign', control.group(0))
 
     def test_ten_languages_hold_every_sentence(self):
         for code in REQUIRED:

@@ -69,3 +69,10 @@ The Receita's terms are those of its download page ("the programs developed by S
 The entry installs the newest year's Linux installer from the Receita's own host (downloadirpf.receita.fazenda.gov.br), for the person who asked, with the installer's own unattended mode; nothing of the program is carried in this package, and nothing opens a declaration, signs in to gov.br or sends data.
 Other ways to install it were measured before this one and are credited for their ideas: the Flathub package br.gov.fazenda.receita.irpf2026 (kept by guihkx, with Fábio Rodrigues Ribeiro and Bart Piotrowski), Arch Linux's AUR package irpf (maintained by Daniel Bermond, with afterSt0rm and Márcio Sousa Rocha) and MestreLion's irpf installer (https://github.com/MestreLion/irpf), whose checksum list and per-user installation were read.
 The check of the launcher archive's signature (receitajar.py) follows what jarsigner -verify reads.
+
+OpenLogi is by AprilNEA and its contributors, under MIT OR Apache-2.0; its brand artwork is separately reserved (https://github.com/AprilNEA/OpenLogi).
+This entry carries none of it: it downloads the maker's unmodified Debian package from the maker's own release page at the moment the person asks.
+The public key it checks the signature against is the one written in the maker's own packaging/linux/install.sh, and the way it finds and checks the release follows that script.
+The entry was first made by the GPT lane of 2026-11-18 (ORDER 27: the verifier staged from apt's authenticated archives, the apt lock fix, the ten-language Solaar advice), carried onto the current master and redone without a pinned release by the Claude lane of row 793.
+Solaar is by Daniel Pavel and contributors, maintained also by Peter F. Patel-Schneider; its Debian packaging credits Stephen Kitt.
+minisign is by Frank Denis.

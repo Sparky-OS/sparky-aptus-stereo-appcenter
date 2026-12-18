@@ -63,6 +63,9 @@ def visible(row, cache, patterns):
 
 
 def installed(row):
+    if row['kind'] == 'signed-deb':
+        import signeddeb
+        return signeddeb.installed(row)
     if row['kind'] == 'store':
         return False
     if row['kind'] == 'appimage':
@@ -362,6 +365,7 @@ def lock_files():
     apt's lists and archives): a system with other directories is tried in its own."""
     import apt_pkg
     apt_pkg.init_config()
+    apt_pkg.init_system()
     state = os.path.dirname(apt_pkg.config.find_file('Dir::State::status'))
     return (os.path.join(state, 'lock-frontend'), os.path.join(state, 'lock'),
             os.path.join(apt_pkg.config.find_dir('Dir::State::lists'), 'lock'),
@@ -464,15 +468,28 @@ def maker_change(row, operation, found=None):
         makers.remove(row, PERSON)
 
 
+def signed_deb_change(row, operation, found=None):
+    """The maker's own Debian package (signeddeb.py): fetched, verified and installed by this action; removal is apt's."""
+    import signeddeb
+    held(row)
+    signeddeb.change(row, operation, lambda command: run_said(row, command, 'apt_failed'), RELEASE, PERSON)
+
+
 def announce(row, found):
     """Said before anything is fetched: the tools the entry brings with apt's sizes, then, on a metered connection (or when
     NetworkManager cannot be read), the install-time download notice for the program's own download and the tools' together."""
+    global RELEASE
     for line in tools.lines(row, found):
         print(line, flush=True)
     downloads = []
+    if row['kind'] == 'signed-deb':
+        import makers
+        import signeddeb
+        RELEASE = signeddeb.resolve(row, PERSON or signeddeb.reader_account())
+        print(makers.size_text(RELEASE), flush=True)
+        downloads.append(dict(package=row['name'], version=RELEASE['version'], size=RELEASE['size'], source=RELEASE['source']))
     if row['kind'] == 'maker':
         import makers
-        global RELEASE
         RELEASE = makers.resolve(row, PERSON)
         print(makers.size_text(RELEASE), flush=True)
         if RELEASE.get('uncounted'):
@@ -507,7 +524,7 @@ def change(row, operation):
         announce(row, found)
     try:
         {'apt': apt_change, 'flatpak': flatpak_change, 'download': download, 'appimage': appimage_change,
-         'tree': tree_change, 'maker': maker_change}[row['kind']](row, operation, found)
+         'tree': tree_change, 'maker': maker_change, 'signed-deb': signed_deb_change}[row['kind']](row, operation, found)
         if installed(row) != (operation == 'install'):
             raise RuntimeError(row['name'] + ': ' + messages()['installed' if installed(row) else 'absent'])
     except Exception:
@@ -522,7 +539,31 @@ def change(row, operation):
         tools.release(row, needed_elsewhere(row))
 
 
+def size(identifier):
+    """What installing an entry of the kind "signed-deb" would download, read from the maker now, in the person's language:
+    one line on stdout, or the reason on stderr (exit 1). Nothing changes; Hardware Setup shows it in its plan."""
+    import makers
+    import signeddeb
+    try:
+        row = entry(identifier)
+        if row['kind'] != 'signed-deb':
+            return 2
+        release = signeddeb.resolve(row, signeddeb.reader_account())
+        print(makers.size_text(release))
+        # the same notice the install prints (on a metered connection, or when NetworkManager cannot be read), without its closing line
+        reader = install_downloads()
+        notice = reader.assess([dict(package=row['name'], version=release['version'], size=release['size'], source=release['source'])],
+                               announce_setting(reader), 'asked')
+        for line in notice['text'][:-1] if notice['announce'] else ():
+            print(line)
+    except (makers.Refused, StopIteration, OSError, ValueError) as error:
+        print(str(error) or 'size', file=sys.stderr)
+        return 1
+    return 0
+
+
 def main():
+    global PERSON
     if sys.argv[1:] == ['status']:
         print(json.dumps(status(), ensure_ascii=False))
         return 0
@@ -536,6 +577,8 @@ def main():
     named = None
     if len(arguments) == 4 and arguments[2] == '--person' and arguments[3].isdigit():
         named, arguments = arguments[3], arguments[:2]
+    if len(arguments) == 2 and arguments[0] == 'size':
+        return size(arguments[1])
     if len(arguments) != 2 or arguments[1] not in ('install', 'remove', 'repair', '--install', '--remove', 'reinstall'):
         return 2
     try:
@@ -552,12 +595,17 @@ def main():
     person = []
     if row['kind'] == 'maker':
         import makers
-        global PERSON
         PERSON = makers.person(dict(os.environ, SPARKY_APTUS_PERSON=named) if named else os.environ)
         if PERSON is None:
             print(messages()['maker_no_person'].format(name=row['name']), file=sys.stderr)
             return 1
         person = ['--person', str(PERSON.pw_uid)]
+    if row['kind'] == 'signed-deb':
+        # the account that reads the network for this entry: the person pkexec named, carried to the engine's command as --person;
+        # with none (Hardware Setup runs as the administrator alone) an account with no rights is used
+        import makers
+        PERSON = makers.person(dict(os.environ, SPARKY_APTUS_PERSON=named) if named else os.environ)
+        person = ['--person', str(PERSON.pw_uid)] if PERSON else []
     if operation == 'reinstall':
         operation = 'install'
     if operation == 'repair':

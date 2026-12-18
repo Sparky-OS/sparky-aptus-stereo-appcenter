@@ -18,7 +18,8 @@ person owns.
     remove     what the maker's own uninstall removes; the person's settings and sign-in stay
     installed  the tool's own answer to --version, asked as the person, or None
 
-Run as a program (only as the person): makers.py resolve ID | install ID (the resolved release on stdin) | remove ID | version ID.
+Run as a program (only as the person): makers.py resolve ID | install ID (the resolved release on stdin) | remove ID | version ID
+| fetch ID FOLDER (a Debian package of the maker's own, signeddeb.py: the release on stdin, its files into FOLDER).
 """
 import contextlib
 import ctypes
@@ -103,9 +104,9 @@ def as_person(user, argv, environ=os.environ):
     return [SETPRIV, '--reuid', str(user.pw_uid), '--regid', str(user.pw_gid), '--init-groups', '--', *argv], env
 
 
-def run_as(user, command, row, stdin=None, echo=False):
-    """Run makers.py COMMAND ROW-ID as USER; the person's side says its own failures in their language on stderr. Returns stdout."""
-    argv, env = as_person(user, [PYTHON, '-I', str(BASE / 'makers.py'), command, row['id']])
+def run_as(user, command, row, stdin=None, echo=False, extra=()):
+    """Run makers.py COMMAND ROW-ID [EXTRA] as USER; the person's side says its own failures in their language on stderr. Returns stdout."""
+    argv, env = as_person(user, [PYTHON, '-I', str(BASE / 'makers.py'), command, row['id'], *extra])
     process = subprocess.Popen(argv, env=env, cwd='/', stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True, errors='replace')
     out, err = process.communicate(stdin)
@@ -216,6 +217,12 @@ def answered(url, name, status, headers):
     if status >= 500:
         return say('maker_host_failed', name=name, host=host, status=status)
     return say('maker_host_answer', name=name, host=host, status=status, what=what)
+
+
+def shown(text, limit=120):
+    """What a host sent, as a person can read it in a sentence: printable characters only, cut at LIMIT."""
+    clean = ''.join(character if character.isprintable() else '?' for character in text)
+    return (clean[:limit] + '...' if len(clean) > limit else clean) or 'no address'
 
 
 def curl(url, output, limit, name, head=False):
@@ -1583,12 +1590,118 @@ class Receita(Maker):
         return removed
 
 
-MAKERS = {'codex': Codex, 'claude': Claude, 'npm': Npm, 'receita': Receita}
+class OpenLogi(Maker):
+    """AprilNEA's OpenLogi, a Debian package of its maker's own (packaging/linux/install.sh, read on 2026-12-17 at the maker's
+    main branch): the installer asks https://github.com/AprilNEA/OpenLogi/releases/latest where it leads (a redirect to
+    releases/tag/vX.Y.Z; no API, so no hourly limit of a code host's API), downloads openlogi-vX.Y.Z-linux-ARCH.deb, its .minisig
+    and SHA256SUMS from releases/download/vX.Y.Z/, verifies the package with minisign against the public key written in that
+    script, then against exactly one valid entry of SHA256SUMS, and only then runs the package manager as the administrator.
+    This class is the first half, run as an account with no rights (makers.py resolve and fetch): it reads the tag the same way
+    and the three sizes from the host, and fetches the three files into a folder of its own. The administrator's half
+    (signeddeb.py) copies them, verifies them and installs. Nothing of the release is written in this package: no version, no
+    size, no digest; the public key is the maker's trust anchor and the row's "signer"."""
+    RELEASES = 'https://github.com/AprilNEA/OpenLogi/releases'
+    ARCHITECTURES = {'amd64': 'amd64', 'x86_64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}
+    # the grammar of the maker's own validate_version
+    VERSION = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?')
+    LIMIT = 1 << 30
+
+    @property
+    def command(self):
+        return Path('/usr/bin/openlogi-desktop')
+
+    def present(self):
+        result = subprocess.run(['/usr/bin/dpkg-query', '-W', '-f=${db:Status-Status}', self.row['package']],
+                                capture_output=True, text=True)
+        return result.returncode == 0 and result.stdout == 'installed'
+
+    def architecture(self):
+        return self.ARCHITECTURES.get(platform.machine())
+
+    def names(self, version, architecture):
+        deb = f'openlogi-v{version}-linux-{architecture}.deb'
+        return [deb, deb + '.minisig', 'SHA256SUMS']
+
+    def url(self, version, name):
+        return f'{self.RELEASES}/download/v{version}/{name}'
+
+    def latest(self):
+        """The version the maker's own page calls the latest release: where /releases/latest redirects (one page request that
+        is not followed, as the maker's installer reads it)."""
+        url = self.RELEASES + '/latest'
+        host = url.split('/')[2]
+        with tempfile.TemporaryDirectory(prefix='sparky-aptus-answer-') as directory:
+            dump = Path(directory) / 'headers'
+            argv = [part for part in CURL if part != '--location']
+            argv += ['--head', '--output', os.devnull, '--max-time', '60', '--dump-header', str(dump), '--write-out', '%{http_code}', url]
+            result = subprocess.run(argv, capture_output=True, text=True, errors='replace')
+            headers = last_headers(dump)
+        status = int(result.stdout.strip()[-3:]) if result.stdout.strip()[-3:].isdigit() else 0
+        if result.returncode in UNTRUSTED:
+            raise Refused(say('maker_untrusted', name=self.name, host=host, code=result.returncode))
+        if result.returncode or not status:
+            raise Refused(say('maker_offline', name=self.name, host=host, code=result.returncode))
+        if not 300 <= status < 400:
+            raise Refused(answered(url, self.name, status, headers))
+        where = headers.get('location', '')
+        prefix = self.RELEASES + '/tag/'
+        if not where.startswith(prefix):
+            raise Refused(say('maker_moved', name=self.name, host=host, where=shown(where)))
+        tag = where[len(prefix):]
+        if not (tag.startswith('v') and self.VERSION.fullmatch(tag[1:])):
+            raise Refused(say('maker_tag', name=self.name, host=host, tag=shown(tag)))
+        return tag[1:]
+
+    def resolve(self):
+        architecture = self.architecture()
+        if not architecture:
+            raise Refused(say('vendor_architecture', name=self.name, architecture=platform.machine()))
+        version = self.latest()
+        files = []
+        for name in self.names(version, architecture):
+            url = self.url(version, name)
+            files.append(dict(name=name, url=url, size=length(url, self.name)))
+        return dict(version=version, architecture=architecture, files=files, size=sum(item['size'] for item in files),
+                    source=files[0]['url'], host='github.com')
+
+    def checked(self, release):
+        """A release as resolve made it: every address is the maker's own form for that version, architecture and file."""
+        version, architecture = str(release.get('version')), str(release.get('architecture'))
+        if not self.VERSION.fullmatch(version) or architecture not in ('amd64', 'arm64') or architecture != self.architecture():
+            raise Refused(say('maker_unverified', name=self.name, what='release: record'))
+        wanted = self.names(version, architecture)
+        files = release.get('files', [])
+        if [item.get('name') for item in files] != wanted:
+            raise Refused(say('maker_unverified', name=self.name, what='release: files'))
+        for item in files:
+            if item['url'] != self.url(version, item['name']) or not isinstance(item['size'], int) \
+                    or not 0 < item['size'] <= self.LIMIT:
+                raise Refused(say('maker_unverified', name=self.name, what=item['name'] + ': record'))
+        return release
+
+    def fetch(self, release, folder):
+        """The three files of the checked release into FOLDER, each bounded by the size the host gave; nothing here trusts them."""
+        folder = Path(folder)
+        for item in release['files']:
+            path = folder / item['name']
+            curl(item['url'], path, item['size'], self.name)
+            if path.stat().st_size != item['size']:
+                raise Refused(say('maker_unverified', name=self.name, what=item['name'] + ': size'))
+        return dict(folder=str(folder))
+
+
+MAKERS = {'codex': Codex, 'claude': Claude, 'npm': Npm, 'receita': Receita, 'openlogi': OpenLogi}
 
 
 def main(argv):
     from catalogue import entry
-    if len(argv) != 3 or argv[1] not in ('resolve', 'install', 'remove', 'version') or os.geteuid() == 0:
+    if argv[1:2] == ['fetch'] and len(argv) == 4:
+        extra = argv[3]
+        argv = argv[:3]
+    else:
+        extra = None
+    if len(argv) != 3 or argv[1] not in ('resolve', 'install', 'remove', 'version', 'fetch') or os.geteuid() == 0 \
+            or (argv[1] == 'fetch') != (extra is not None):
         return 2
     row = entry(argv[2])
     maker = MAKERS[row['maker']](Path(os.environ['HOME']), row)
@@ -1604,6 +1717,9 @@ def main(argv):
                 raise Refused(say(getattr(maker, 'silent', 'maker_silent'), name=row['name'], command=row['command'], why=answer[-200:]))
             result['answer'] = answer
             print(say(getattr(maker, 'done', 'maker_installed'), name=row['name'], version=answer, path=str(maker.command)), flush=True)
+        elif argv[1] == 'fetch':
+            # the release this account's resolve read a moment ago, its addresses checked again; the files go to the folder named
+            result = maker.fetch(maker.checked(json.loads(sys.stdin.read())), extra)
         elif argv[1] == 'remove':
             result = dict(removed=maker.remove())
         else:

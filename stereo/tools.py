@@ -16,10 +16,15 @@ The app center package never depends on them: a system that never installs the e
              another installed entry needs them, so apt's own rule decides when they go
 """
 import json
+import contextlib
 import os
 from pathlib import Path
 import re
+import shutil
+import stat
 import subprocess
+import tempfile
+import time
 from common import PACKAGE, messages
 
 APT = '/usr/bin/apt-get'
@@ -124,6 +129,10 @@ def lines(row, found):
     if not found:
         return []
     text = messages()
+    if row.get('kind') == 'signed-deb':
+        # the checker is fetched to check the maker's signature and is not installed (signeddeb.change)
+        return [text['tools_staged'].format(name=row['name'], tools=', '.join(found['tools']), count=len(found['packages']),
+                                            source=', '.join(found['sources']) or 'apt', download=human(found['download']))]
     said = [] if not declared(row) else [text['tools_needed'].format(name=row['name'], tools=', '.join(found['tools']))]
     said += [text['tools_sizes'].format(count=len(found['packages']), source=', '.join(found['sources']) or 'apt',
                                        download=human(found['download']), disk=human(max(found['disk'], 0)))]
@@ -163,15 +172,123 @@ def answered_elsewhere(name, identifier):
     return None
 
 
+def fetch(row, found):
+    """Fetch the plan through apt's authenticated download-only path without changing package state."""
+    if not found:
+        return
+    fetched = subprocess.run([APT, '-y', '--download-only', *OPTIONS, 'install', *found['tools']], env=ENV)
+    if fetched.returncode:
+        raise Refused(messages()['tools_download_failed'].format(name=row['name'], tools=', '.join(found['tools']),
+                                                                 code=fetched.returncode))
+
+
+@contextlib.contextmanager
+def private_folder(prefix):
+    """A folder of root's in the temporary folder, mode 0700, that says which process made it (a killed install leaves it behind:
+    remove_leftovers takes it away at the next install)."""
+    with tempfile.TemporaryDirectory(prefix=prefix) as folder:
+        os.chmod(folder, 0o700)
+        Path(folder, '.owner').write_text(str(os.getpid()))
+        yield folder
+
+
+LEFTOVERS = ('aptus-verifier-', 'aptus-signed-deb-')
+YOUNG = 60   # seconds: a folder changed less than this long ago may belong to an install that is starting at this moment
+
+
+def held(folder):
+    """Whether a running process holds FOLDER: it made it and is alive, or has its working folder or an open file inside it."""
+    try:
+        owner = int(Path(folder, '.owner').read_text())
+        if Path('/proc', str(owner)).is_dir():
+            return True
+    except (OSError, ValueError):
+        pass
+    prefix = str(folder) + '/'
+    for process in Path('/proc').glob('[0-9]*'):
+        for link in [process / 'cwd', *process.glob('fd/*')]:
+            try:
+                where = str(link.readlink())
+            except OSError:
+                continue
+            if where == str(folder) or where.startswith(prefix):
+                return True
+    return False
+
+
+def remove_leftovers(base=None):
+    """A folder of an earlier install that was killed: root's own, not writable by others, not changed in the last minute (a folder
+    exists before its owner note is written, so two installs at the same moment must not take each other's) and held by no running
+    process, is removed, and that is said in one line. Returns the names removed. The age is the folder's modification time:
+    a change time cannot be set back, so a test could not age it."""
+    gone = []
+    now = time.time()
+    for path in sorted(Path(base or tempfile.gettempdir()).iterdir()):
+        if not path.name.startswith(LEFTOVERS):
+            continue
+        try:
+            info = path.lstat()
+        except OSError:
+            continue
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022 or now - info.st_mtime < YOUNG \
+                or held(path):
+            continue
+        shutil.rmtree(path, ignore_errors=True)
+        gone.append(path.name)
+    if gone:
+        print(messages()['leftover_removed'].format(count=len(gone), folders=', '.join(gone)), flush=True)
+    return gone
+
+
+@contextlib.contextmanager
+def staged_command(row, command):
+    """A verifier can authenticate the vendor before its tool is installed: stage apt's own archives and libraries."""
+    existing = Path('/usr/bin') / command
+    if existing.is_file():
+        yield str(existing), ENV
+        return
+    found = plan(row)
+    if found is None:
+        raise Refused(messages()['appimage_requirements'].format(command=command))
+    fetch(row, found)
+    import apt_pkg
+    apt_pkg.init_config()
+    archives = Path(apt_pkg.config.find_dir('Dir::Cache::archives'))
+    native = subprocess.run(['/usr/bin/dpkg', '--print-architecture'], capture_output=True,
+                            text=True, check=True, env=ENV).stdout.strip()
+    with private_folder('aptus-verifier-') as folder:
+        root = Path(folder) / 'root'
+        # only the archives of the plan, by apt's own cache file names (name_version_architecture.deb, ":" of an epoch written
+        # %3a): any other file in the cache, readable or not, is not looked at
+        for name, version in found['packages']:
+            package, _, architecture = name.partition(':')
+            names = [f"{package}_{version.replace(':', '%3a')}_{kind}.deb" for kind in dict.fromkeys((architecture or native, 'all'))]
+            for archive in (archives / each for each in names):
+                if archive.is_file():
+                    extracted = subprocess.run(['/usr/bin/dpkg-deb', '--extract', str(archive), str(root)], env=ENV)
+                    if extracted.returncode:
+                        raise Refused(messages()['tools_extract_failed'].format(
+                            name=row['name'], archive=archive.name, code=extracted.returncode))
+                    break
+            else:
+                raise Refused(messages()['tools_archive_missing'].format(
+                    name=row['name'], package=package, version=version, folder=archives, file=' or '.join(names)))
+        verifier = root / 'usr/bin' / command
+        if not verifier.is_file():
+            raise Refused(messages()['appimage_requirements'].format(command=command))
+        libraries = [root / 'usr/lib', root / 'lib']
+        libraries += sorted(root.glob('usr/lib/*-linux-gnu')) + sorted(root.glob('lib/*-linux-gnu'))
+        environment = dict(ENV, LD_LIBRARY_PATH=':'.join(str(path) for path in libraries))
+        yield str(verifier), environment
+
+
 def ensure(row, found):
     """Install the missing tools: every archive is downloaded first, so a failed download changes nothing. Then record
     what this entry answers for: the tools it installed, and the ones that were there but only as automatic packages."""
     names, text = (found['tools'] if found else []), messages()
     if names:
         said = dict(name=row['name'], tools=', '.join(names))
-        fetched = subprocess.run([APT, '-y', '--download-only', *OPTIONS, 'install', *names], env=ENV)
-        if fetched.returncode:
-            raise Refused(text['tools_download_failed'].format(code=fetched.returncode, **said))
+        fetch(row, found)
         installed = subprocess.run([APT, '-y', *OPTIONS, 'install', *names], env=ENV)
         still = [name for name in names if not present(name)]
         if installed.returncode or still:

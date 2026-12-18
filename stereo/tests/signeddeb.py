@@ -397,6 +397,49 @@ class Page(unittest.TestCase):
         self.assertEqual(self.page.request('aptus://debinst_openlogi')[1], 'install')
 
 
+def load_action():
+    import importlib.machinery
+    import importlib.util
+    spec = importlib.util.spec_from_loader('entry_action', importlib.machinery.SourceFileLoader('entry_action', str(SOURCE / 'actions/entry')))
+    action = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(action)
+    return action
+
+
+class Size(unittest.TestCase):
+    """`entry size ID`: what Hardware Setup's plan window shows before anything is installed (size, and the metered notice)."""
+
+    def run_size(self, identifier, **patches):
+        import io
+        action = load_action()
+        release = dict(version='3.2.1', architecture='amd64', host='github.com', source='https://github.com/x', size=21743090, files=[])
+        reader = unittest.mock.Mock()
+        reader.OPTION = 'Sparky::Install-Downloads::Announce'
+        reader.announce_mode.return_value = ('metered', '')
+        reader.assess.return_value = {'announce': True, 'text': ['This connection is metered.', 'OpenLogi: 20.7 MiB', 'Continue?']}
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(action.signeddeb if hasattr(action, 'signeddeb') else signeddeb, 'resolve', **(patches or dict(return_value=release))), \
+                patch.object(action, 'install_downloads', return_value=reader), patch('sys.stdout', out), patch('sys.stderr', err):
+            code = action.size(identifier)
+        return code, out.getvalue(), err.getvalue(), reader
+
+    def test_the_size_and_the_metered_notice_are_printed_and_nothing_is_installed(self):
+        code, out, err, reader = self.run_size('openlogi')
+        self.assertEqual(code, 0)
+        self.assertIn('20.7 MiB', out.splitlines()[0])
+        self.assertIn('This connection is metered.', out)
+        self.assertNotIn('Continue?', out)
+        self.assertEqual(reader.assess.call_args.args[0][0]['size'], 21743090)
+
+    def test_a_host_that_refuses_is_said_on_stderr_with_exit_1(self):
+        code, out, err, _ = self.run_size('openlogi', side_effect=makers.Refused('OpenLogi: github.com refused this computer (HTTP 429)'))
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('HTTP 429', err)
+
+    def test_an_entry_of_another_kind_is_not_ours(self):
+        self.assertEqual(self.run_size('codex')[0], 2)
+
+
 class Lock(unittest.TestCase):
     def test_a_real_frontend_lock_is_found_in_a_fresh_process(self):
         import fcntl

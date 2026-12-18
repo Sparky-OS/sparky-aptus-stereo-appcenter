@@ -477,9 +477,9 @@ def signed_deb_change(row, operation, found=None):
 
 
 def announce(row, found):
-    global RELEASE
     """Said before anything is fetched: the tools the entry brings with apt's sizes, then, on a metered connection (or when
     NetworkManager cannot be read), the install-time download notice for the program's own download and the tools' together."""
+    global RELEASE
     for line in tools.lines(row, found):
         print(line, flush=True)
     downloads = []
@@ -549,7 +549,14 @@ def size(identifier):
         row = entry(identifier)
         if row['kind'] != 'signed-deb':
             return 2
-        print(makers.size_text(signeddeb.resolve(row, signeddeb.reader_account())))
+        release = signeddeb.resolve(row, signeddeb.reader_account())
+        print(makers.size_text(release))
+        # the same notice the install prints (on a metered connection, or when NetworkManager cannot be read), without its closing line
+        reader = install_downloads()
+        notice = reader.assess([dict(package=row['name'], version=release['version'], size=release['size'], source=release['source'])],
+                               announce_setting(reader), 'asked')
+        for line in notice['text'][:-1] if notice['announce'] else ():
+            print(line)
     except (makers.Refused, StopIteration, OSError, ValueError) as error:
         print(str(error) or 'size', file=sys.stderr)
         return 1
